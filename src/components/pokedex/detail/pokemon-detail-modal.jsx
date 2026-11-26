@@ -56,7 +56,7 @@ function DetailModalSkeleton() {
 }
 
 // Conteúdo interno do modal; reinicia abas e filtros automaticamente ao trocar de Pokémon ou forma
-function PokemonDetailContent({ detail, isUpdating, onSelectSlug }) {
+function PokemonDetailContent({ detail, isUpdating, initialGeneration, onSelectSlug }) {
   const [activeTab, setActiveTab] = useState("overview");
   const [failedPrimarySlug, setFailedPrimarySlug] = useState(null);
 
@@ -301,6 +301,7 @@ function PokemonDetailContent({ detail, isUpdating, onSelectSlug }) {
             diffs={detail.generationDifferences}
             currentTypes={detail.types}
             currentAbilities={detail.abilities}
+            initialGeneration={initialGeneration}
           />
         ) : null}
       </div>
@@ -309,7 +310,13 @@ function PokemonDetailContent({ detail, isUpdating, onSelectSlug }) {
 }
 
 // Janela de detalhes completos do Pokémon; fecha ao apertar Esc ou clicar fora
-export function PokemonDetailModal({ slug, initialSummary, onSelectSlug, onClose }) {
+export function PokemonDetailModal({
+  slug,
+  initialSummary,
+  initialGeneration = null,
+  onSelectSlug,
+  onClose,
+}) {
   const { detail, isLoading, error, retry } = usePokemonDetail(slug);
 
   // Trava a rolagem da página de fundo enquanto o modal está aberto e escuta a tecla Esc
@@ -403,6 +410,7 @@ export function PokemonDetailModal({ slug, initialSummary, onSelectSlug, onClose
               key={detail.slug}
               detail={detail}
               isUpdating={isLoading}
+              initialGeneration={initialGeneration}
               onSelectSlug={onSelectSlug}
             />
           )}

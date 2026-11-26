@@ -173,6 +173,7 @@ export function PokedexExplorer({ initialData }) {
         <PokemonDetailModal
           slug={selectedSlug}
           initialSummary={selectedSummary}
+          initialGeneration={selectedGeneration}
           onSelectSlug={handleSelectSlugInModal}
           onClose={handleCloseModal}
         />

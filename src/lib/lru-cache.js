@@ -100,6 +100,10 @@ export class AsyncCache {
     this.cache.set(key, value, ttlMs);
   }
 
+  delete(key) {
+    this.cache.delete(key);
+  }
+
   clear() {
     this.cache.clear();
     this.inFlight.clear();

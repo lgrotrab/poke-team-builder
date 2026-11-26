@@ -26,13 +26,19 @@ async function loadCachedPokemonSummary(slug) {
 
 export const getServerPokemonSummary = cache(loadCachedPokemonSummary);
 
-async function loadCachedPokemonDetail(slug) {
+// Versão do formato de detalhes; mudar este número invalida automaticamente caches antigos
+const DETAIL_SCHEMA_VERSION = "v3";
+
+async function loadCachedPokemonDetail(slug, schemaVersion = DETAIL_SCHEMA_VERSION) {
   "use cache";
   cacheLife("hours");
+  void schemaVersion;
   return getPokemonDetail(slug);
 }
 
-export const getServerPokemonDetail = cache(loadCachedPokemonDetail);
+export const getServerPokemonDetail = cache((slug) =>
+  loadCachedPokemonDetail(slug, DETAIL_SCHEMA_VERSION),
+);
 
 async function loadCachedPokedexPage(
   page,

@@ -5,7 +5,26 @@ import {
   getGenerationForVersionGroup,
   parseGenerationSlug,
 } from "@/lib/generations";
-import { POKEMON_TYPES } from "@/lib/type-chart";
+import { POKEMON_TYPES, resolveMoveCategoryForGeneration } from "@/lib/type-chart";
+
+// Alguns golpes clássicos mudaram de tipo entre gerações antigas e as atuais
+const HISTORICAL_MOVE_TYPES = {
+  bite: { upToGen: 1, type: "normal" },
+  gust: { upToGen: 1, type: "normal" },
+  "karate-chop": { upToGen: 1, type: "normal" },
+  "sand-attack": { upToGen: 1, type: "normal" },
+  charm: { upToGen: 5, type: "normal" },
+  moonlight: { upToGen: 5, type: "normal" },
+  "sweet-kiss": { upToGen: 5, type: "normal" },
+};
+
+function resolveMoveTypeForGeneration(moveSlug, modernType, generation) {
+  const historical = HISTORICAL_MOVE_TYPES[moveSlug];
+  if (historical && generation <= historical.upToGen) {
+    return historical.type;
+  }
+  return modernType;
+}
 
 const VALID_TYPE_SET = new Set(POKEMON_TYPES);
 const ID_FROM_URL_REGEX = /\/(\d+)\/?$/;
@@ -330,13 +349,14 @@ export function mapRawAbilities(raw) {
   return mapAbilitySlots(raw.abilities);
 }
 
-// Organiza todos os golpes aprendidos ligando cada jogo à sua geração correspondente
-export function mapRawMoves(raw) {
+// Organiza todos os golpes aprendidos ligando cada jogo à sua geração, tipo e categoria (físico/especial)
+export function mapRawMoves(raw, moveMetadataIndex) {
   const moveEntries = [];
 
   for (const moveRecord of raw.moves) {
     const moveSlug = moveRecord.move.name;
     const moveName = toTitleCaseSlug(moveSlug);
+    const meta = moveMetadataIndex?.get(moveSlug);
 
     for (const detail of moveRecord.version_group_details) {
       const generation = getGenerationForVersionGroup(detail.version_group.name);
@@ -347,6 +367,8 @@ export function mapRawMoves(raw) {
       moveEntries.push({
         name: moveName,
         slug: moveSlug,
+        type: meta?.type ?? null,
+        damageClass: meta?.damageClass ?? null,
         learnMethod: detail.move_learn_method.name,
         levelLearnedAt: detail.level_learned_at,
         versionGroup: detail.version_group.name,
@@ -598,15 +620,30 @@ export function buildGenerationGameplayDiffs(raw, introducedGeneration, allMoves
 
     const genMovesMap = movesByGen.get(gen);
     const moves = genMovesMap
-      ? Array.from(genMovesMap.values()).toSorted((a, b) => {
-          if (a.learnMethod !== b.learnMethod) {
-            return a.learnMethod.localeCompare(b.learnMethod);
-          }
-          if (a.levelLearnedAt !== b.levelLearnedAt) {
-            return a.levelLearnedAt - b.levelLearnedAt;
-          }
-          return a.name.localeCompare(b.name);
-        })
+      ? Array.from(genMovesMap.values())
+          .map((move) => {
+            // Ajusta tipo histórico e categoria fixa por tipo nas Gerações 1 a 3
+            const typeInGen = resolveMoveTypeForGeneration(move.slug, move.type, gen);
+            const damageClassInGen = resolveMoveCategoryForGeneration(
+              typeInGen,
+              move.damageClass,
+              gen,
+            );
+            return {
+              ...move,
+              type: typeInGen,
+              damageClass: damageClassInGen,
+            };
+          })
+          .toSorted((a, b) => {
+            if (a.learnMethod !== b.learnMethod) {
+              return a.learnMethod.localeCompare(b.learnMethod);
+            }
+            if (a.levelLearnedAt !== b.levelLearnedAt) {
+              return a.levelLearnedAt - b.levelLearnedAt;
+            }
+            return a.name.localeCompare(b.name);
+          })
       : [];
 
     diffs.push({

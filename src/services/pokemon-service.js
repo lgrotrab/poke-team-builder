@@ -1,5 +1,6 @@
 import { isParadoxSpecies } from "@/lib/generations";
 import { AsyncCache } from "@/lib/lru-cache";
+import { POKEMON_TYPES } from "@/lib/type-chart";
 import { fetchPokeApi, mapWithConcurrency } from "@/services/pokeapi-client";
 import {
   buildCatalogEntries,
@@ -23,6 +24,59 @@ const summaryCache = new AsyncCache({ maxEntries: 1400, defaultTtlMs: LONG_TTL_M
 const detailCache = new AsyncCache({ maxEntries: 400, defaultTtlMs: DETAIL_TTL_MS });
 const typeSlugsCache = new AsyncCache({ maxEntries: 24, defaultTtlMs: LONG_TTL_MS });
 const playableGenerationSlugsCache = new AsyncCache({ maxEntries: 12, defaultTtlMs: LONG_TTL_MS });
+const moveMetadataCache = new AsyncCache({ maxEntries: 2, defaultTtlMs: LONG_TTL_MS });
+
+const MOVE_DAMAGE_CLASSES = ["physical", "special", "status"];
+const DETAIL_CACHE_VERSION = "v3";
+
+// Monta um índice único com o tipo e a categoria (físico, especial ou status) de todos os golpes
+// buscando os 18 tipos e as 3 categorias com limite de chamadas simultâneas para não falhar na PokéAPI
+export async function getMoveMetadataIndex() {
+  return moveMetadataCache.getOrLoad("all-moves-meta:v2", async () => {
+    const tasks = [
+      ...POKEMON_TYPES.map((type) => ({ kind: "type", key: type, endpoint: `/type/${type}` })),
+      ...MOVE_DAMAGE_CLASSES.map((damageClass) => ({
+        kind: "damageClass",
+        key: damageClass,
+        endpoint: `/move-damage-class/${damageClass}`,
+      })),
+    ];
+
+    const responses = await mapWithConcurrency(tasks, 6, async (task) => {
+      try {
+        const data = await fetchPokeApi(task.endpoint, { ttlMs: LONG_TTL_MS });
+        return { ...task, data };
+      } catch {
+        return null;
+      }
+    });
+
+    const index = new Map();
+
+    for (const item of responses) {
+      if (!item?.data?.moves) {
+        continue;
+      }
+
+      for (const move of item.data.moves) {
+        const entry = index.get(move.name) ?? { type: null, damageClass: null };
+        if (item.kind === "type") {
+          entry.type = item.key;
+        } else {
+          entry.damageClass = item.key;
+        }
+        index.set(move.name, entry);
+      }
+    }
+
+    // Se todas as chamadas falharem, lança erro para não guardar um índice vazio no cache
+    if (index.size === 0) {
+      throw new Error("Não foi possível carregar os tipos e categorias dos golpes.");
+    }
+
+    return index;
+  });
+}
 
 // Busca uma única vez a lista completa de Pokémon (Gen 1 a 9 + formas regionais) já ordenada
 export async function getPokemonCatalog() {
@@ -192,11 +246,13 @@ export async function getEvolutionChainByUrl(url) {
 // Reúne todas as informações do modal de detalhes buscando dados independentes ao mesmo tempo
 export async function getPokemonDetail(idOrSlug) {
   const key = String(idOrSlug).toLowerCase();
+  const cacheKey = `${DETAIL_CACHE_VERSION}:${key}`;
 
-  return detailCache.getOrLoad(key, async () => {
-    const [rawPokemon, catalogIndex] = await Promise.all([
+  const detail = await detailCache.getOrLoad(cacheKey, async () => {
+    const [rawPokemon, catalogIndex, moveMetadataIndex] = await Promise.all([
       fetchPokeApi(`/pokemon/${key}`, { ttlMs: DETAIL_TTL_MS }),
       getPokemonCatalogIndex(),
+      getMoveMetadataIndex().catch(() => new Map()),
     ]);
 
     const catalogEntry = catalogIndex.get(rawPokemon.name);
@@ -214,11 +270,11 @@ export async function getPokemonDetail(idOrSlug) {
       ? await getEvolutionChainByUrl(species.evolution_chain.url).catch(() => null)
       : null;
 
-    const moves = mapRawMoves(rawPokemon);
+    const moves = mapRawMoves(rawPokemon, moveMetadataIndex);
     const abilities = mapRawAbilities(rawPokemon);
     const { hasMegaEvolution, hasGigantamax } = detectSpecialFormFlags(species);
 
-    const detail = {
+    const builtDetail = {
       ...summary,
       heightDecimeters: rawPokemon.height,
       weightHectograms: rawPokemon.weight,
@@ -239,8 +295,18 @@ export async function getPokemonDetail(idOrSlug) {
       hasGigantamax,
     };
 
-    detailCache.set(String(detail.id), detail);
-    detailCache.set(detail.slug, detail);
-    return detail;
+    if (moveMetadataIndex.size > 0) {
+      detailCache.set(`${DETAIL_CACHE_VERSION}:${builtDetail.id}`, builtDetail);
+      detailCache.set(`${DETAIL_CACHE_VERSION}:${builtDetail.slug}`, builtDetail);
+    }
+
+    return builtDetail;
   });
+
+  // Se algum golpe veio sem tipo/categoria por falha temporária, evita fixar o resultado no cache
+  if (detail.moves.length > 0 && !detail.moves.some((m) => m.type && m.damageClass)) {
+    detailCache.delete(cacheKey);
+  }
+
+  return detail;
 }

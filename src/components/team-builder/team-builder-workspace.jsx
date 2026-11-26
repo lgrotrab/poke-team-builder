@@ -170,6 +170,7 @@ export function TeamBuilderWorkspace() {
         <PokemonDetailModal
           slug={inspectedSlug}
           initialSummary={inspectedSummary}
+          initialGeneration={options.generation}
           onSelectSlug={setInspectedSlug}
           onClose={handleCloseModal}
         />

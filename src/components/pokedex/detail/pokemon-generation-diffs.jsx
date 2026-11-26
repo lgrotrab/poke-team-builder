@@ -24,8 +24,16 @@ function areAbilitiesEqual(a, b) {
 
 // Aba "Por Geração": mostra somente diferenças reais de jogo (tipos, abilities e golpes)
 // sem exibir sprites antigos ou textos de história
-export function PokemonGenerationDiffs({ diffs, currentTypes, currentAbilities }) {
-  const defaultGen = diffs[diffs.length - 1]?.generation ?? 9;
+export function PokemonGenerationDiffs({
+  diffs,
+  currentTypes,
+  currentAbilities,
+  initialGeneration = null,
+}) {
+  const defaultGen =
+    (initialGeneration && diffs.some((entry) => entry.generation === initialGeneration)
+      ? initialGeneration
+      : diffs[diffs.length - 1]?.generation) ?? 9;
   const [selectedGen, setSelectedGen] = useState(defaultGen);
 
   const activeDiff = useMemo(
@@ -186,6 +194,16 @@ export function PokemonGenerationDiffs({ diffs, currentTypes, currentAbilities }
           <p className="text-[11px] font-bold tracking-wide text-zinc-500 uppercase">
             Moves na Geração {activeMeta?.romanNumeral ?? activeDiff.generation}
           </p>
+
+          {activeDiff.generation <= 3 ? (
+            <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+              Nas Gerações I a III, a categoria dos golpes de dano era definida pelo tipo do golpe (
+              <strong>Physical</strong>: Normal, Fighting, Flying, Poison, Ground, Rock, Bug, Ghost,
+              Steel • <strong>Special</strong>: Fire, Water, Grass, Electric, Psychic, Ice, Dragon,
+              Dark).
+            </p>
+          ) : null}
+
           <PokemonMovesPanel
             key={activeDiff.generation}
             moves={activeDiff.moves}

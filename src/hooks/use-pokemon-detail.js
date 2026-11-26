@@ -9,27 +9,38 @@ const CLIENT_DETAIL_CACHE = new LruCache({
   defaultTtlMs: 1000 * 60 * 15, // 15 minutos
 });
 
+// Versão da resposta de detalhes para evitar que o navegador reaproveite dados antigos
+const DETAIL_API_VERSION = "3";
 const IN_FLIGHT_PREFETCH = new Set();
+
+function buildDetailUrl(slug) {
+  return `/api/pokemon/${encodeURIComponent(slug)}?v=${DETAIL_API_VERSION}`;
+}
+
+function cacheKeyFor(slug) {
+  return `v${DETAIL_API_VERSION}:${slug}`;
+}
 
 // Adianta o carregamento dos detalhes quando o usuário passa o mouse por cima de um card
 export function prefetchPokemonDetail(slug) {
   const normalized = slug.trim().toLowerCase();
-  if (!normalized || CLIENT_DETAIL_CACHE.has(normalized) || IN_FLIGHT_PREFETCH.has(normalized)) {
+  const key = cacheKeyFor(normalized);
+  if (!normalized || CLIENT_DETAIL_CACHE.has(key) || IN_FLIGHT_PREFETCH.has(key)) {
     return;
   }
 
-  IN_FLIGHT_PREFETCH.add(normalized);
-  void fetch(`/api/pokemon/${encodeURIComponent(normalized)}`)
+  IN_FLIGHT_PREFETCH.add(key);
+  void fetch(buildDetailUrl(normalized))
     .then((response) => (response.ok ? response.json() : null))
     .then((detail) => {
       if (detail) {
-        CLIENT_DETAIL_CACHE.set(normalized, detail);
-        CLIENT_DETAIL_CACHE.set(detail.slug, detail);
+        CLIENT_DETAIL_CACHE.set(key, detail);
+        CLIENT_DETAIL_CACHE.set(cacheKeyFor(detail.slug), detail);
       }
     })
     .catch(() => {})
     .finally(() => {
-      IN_FLIGHT_PREFETCH.delete(normalized);
+      IN_FLIGHT_PREFETCH.delete(key);
     });
 }
 
@@ -43,18 +54,19 @@ export function usePokemonDetail(slug) {
     error: null,
   });
 
-  const requestKey = normalizedSlug ? `${normalizedSlug}|${reloadNonce}` : null;
+  const cacheKey = normalizedSlug ? cacheKeyFor(normalizedSlug) : null;
+  const requestKey = cacheKey ? `${cacheKey}|${reloadNonce}` : null;
   const cachedDetail =
-    normalizedSlug && reloadNonce === 0 ? CLIENT_DETAIL_CACHE.get(normalizedSlug) : undefined;
+    cacheKey && reloadNonce === 0 ? CLIENT_DETAIL_CACHE.get(cacheKey) : undefined;
 
   useEffect(() => {
-    if (!normalizedSlug || !requestKey || cachedDetail !== undefined) {
+    if (!normalizedSlug || !cacheKey || !requestKey || cachedDetail !== undefined) {
       return;
     }
 
     const controller = new AbortController();
 
-    fetch(`/api/pokemon/${encodeURIComponent(normalizedSlug)}`, {
+    fetch(buildDetailUrl(normalizedSlug), {
       signal: controller.signal,
     })
       .then(async (response) => {
@@ -65,8 +77,8 @@ export function usePokemonDetail(slug) {
         return await response.json();
       })
       .then((detail) => {
-        CLIENT_DETAIL_CACHE.set(normalizedSlug, detail);
-        CLIENT_DETAIL_CACHE.set(detail.slug, detail);
+        CLIENT_DETAIL_CACHE.set(cacheKey, detail);
+        CLIENT_DETAIL_CACHE.set(cacheKeyFor(detail.slug), detail);
         setFetchState({
           resolvedKey: requestKey,
           detail,
@@ -86,7 +98,7 @@ export function usePokemonDetail(slug) {
       });
 
     return () => controller.abort();
-  }, [cachedDetail, normalizedSlug, requestKey]);
+  }, [cacheKey, cachedDetail, normalizedSlug, requestKey]);
 
   const retry = () => {
     setReloadNonce((prev) => prev + 1);

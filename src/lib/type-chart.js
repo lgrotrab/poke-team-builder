@@ -77,6 +77,52 @@ const TYPE_EFFECTIVENESS_OVERRIDES = {
   fairy: { fire: 0.5, fighting: 2, poison: 0.5, dragon: 2, dark: 2, steel: 0.5 },
 };
 
+// Nas Gerações 1 a 3, todos os golpes de dano de cada tipo tinham categoria fixa
+export const PRE_GEN4_PHYSICAL_TYPES = new Set([
+  "normal",
+  "fighting",
+  "flying",
+  "poison",
+  "ground",
+  "rock",
+  "bug",
+  "ghost",
+  "steel",
+]);
+
+export const PRE_GEN4_SPECIAL_TYPES = new Set([
+  "fire",
+  "water",
+  "grass",
+  "electric",
+  "psychic",
+  "ice",
+  "dragon",
+  "dark",
+]);
+
+// Define se um golpe era Physical, Special ou Status em uma geração específica:
+// - Golpes de Status sempre continuam Status.
+// - Nas Gerações 1 a 3, a categoria dependia exclusivamente do tipo do golpe.
+// - A partir da Geração 4, cada golpe passou a ter sua categoria própria.
+export function resolveMoveCategoryForGeneration(moveType, modernDamageClass, generation) {
+  if (!modernDamageClass) {
+    return null;
+  }
+  if (modernDamageClass === "status") {
+    return "status";
+  }
+  if (generation <= 3 && moveType) {
+    if (PRE_GEN4_PHYSICAL_TYPES.has(moveType)) {
+      return "physical";
+    }
+    if (PRE_GEN4_SPECIAL_TYPES.has(moveType)) {
+      return "special";
+    }
+  }
+  return modernDamageClass;
+}
+
 // Retorna o multiplicador de dano entre um tipo atacante e um tipo defensor
 export function getTypeEffectiveness(attackingType, defendingType) {
   return TYPE_EFFECTIVENESS_OVERRIDES[attackingType][defendingType] ?? 1;
