@@ -2,6 +2,7 @@
   "name": "poke-team-builder",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,8 +11,7 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --import ./scripts/ts-alias-register.mjs --test src/lib/team-builder-algorithm.test.ts"
+    "test": "node --import ./scripts/js-alias-register.mjs --test \"src/**/*.test.js\""
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -21,15 +21,11 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.5",
     "prettier": "^3.5.3",
     "prettier-plugin-tailwindcss": "^0.6.11",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tailwindcss": "4.3.3"
   }
 }

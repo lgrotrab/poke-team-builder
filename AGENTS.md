@@ -6,39 +6,39 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 
 ## Stack
 
-- **Framework:** Next.js (App Router) + React + TypeScript (`strict: true`)
+- **Framework:** Next.js (App Router) + React + JavaScript (ES Modules, `.js` / `.jsx`)
 - **Estilização:** Tailwind CSS
 - **Ícones:** `lucide-react`
 - **Fonte de dados:** PokéAPI v2 (`https://pokeapi.co/api/v2`)
-- **Qualidade:** ESLint (flat config) + Prettier (`eslint-config-prettier` + `prettier-plugin-tailwindcss`)
+- **Qualidade e Testes:** ESLint (flat config), Prettier (`eslint-config-prettier` + `prettier-plugin-tailwindcss`) e `node:test` nativo do Node.js
 
 ## Arquitetura de Pastas
 
 ```text
 src/
-  app/          # Rotas Next.js App Router, layouts, estilos globais e API routes
-  components/   # Componentes de UI reutilizáveis (layout, pokedex, team-builder, ui)
-  services/     # Integração com a PokéAPI, mapeadores e camada de cache
-  lib/          # Utilitários puros (cache LRU, tabela de tipos, regras de geração, algoritmo do Team Builder)
-  types/        # Tipagens TypeScript (contratos da PokéAPI, modelos de domínio e Team Builder)
-  hooks/        # Hooks customizados de cliente (filtros, persistência em localStorage, busca)
+  app/          # Rotas Next.js App Router, layouts, estilos globais e rotas de API
+  components/   # Componentes de UI reutilizáveis (layout, pokedex, team-builder)
+  services/     # Integração com a PokéAPI, mapeadores de dados e camada de cache
+  lib/          # Regras puras (cache em memória, tabela de tipos, gerações, algoritmo do Team Builder)
+  hooks/        # Hooks customizados de cliente (filtros, detalhes, persistência no navegador)
 ```
 
 ## Convenções de Idioma e Domínio
 
 - **Interface (UI):** Português do Brasil (`pt-BR`) em todos os textos, rótulos, mensagens e acessibilidade.
 - **Dados de Pokémon:** Mantidos no idioma original da PokéAPI em inglês (`types`, `moves`, `abilities`, nomes de Pokémon e formas).
+- **Comentários:** Escritos em português simples nos trechos relevantes, explicando o que está sendo feito sem jargões técnicos desnecessários.
 - **Tema Visual:** Inspirado na Pokédex clássica (vermelho principal com detalhes em azul, amarelo e verde).
 
 ## Padrões de Código e Performance
 
+- Manter o código enxuto, legível e sem complexidade desnecessária.
 - Seguir integralmente a skill `.agents/skills/vercel-react-best-practices/SKILL.md`:
-  - **Sem waterfalls:** Paralelizar chamadas independentes com `Promise.all` e encadear buscas aninhadas por item em paralelo.
-  - **Bundle enxuto:** Evitar barrel files (`index.ts` re-exportando módulos); importar diretamente do arquivo de origem e usar carregamento dinâmico (`next/dynamic`) para componentes pesados (ex.: modais).
-  - **Cache em camadas:** Deduplicação por requisição com `React.cache()` no servidor, cache LRU em memória com TTL e deduplicação de requisições em voo (`in-flight`) para a PokéAPI.
-  - **Serialização mínima:** Enviar apenas os campos necessários de Server Components para Client Components.
-  - **Renderização eficiente:** Derivar estado no render (evitar `useEffect` para dados derivados), usar ternários em renderização condicional e versionar dados persistidos em `localStorage`.
-- **Qualidade obrigatória:** Todo código deve passar em `npm run typecheck`, `npm run lint` e `npm run format:check` antes de concluir qualquer etapa.
+  - **Sem esperas em sequência:** Buscar dados independentes ao mesmo tempo com `Promise.all`.
+  - **Pacote leve:** Evitar arquivos `index.js` que re-exportam tudo; importar diretamente do arquivo de origem e carregar componentes pesados (como modais) sob demanda com `next/dynamic`.
+  - **Cache em camadas:** Reaproveitar respostas no servidor (`use cache` + `React.cache()`) e na memória com tempo de validade, evitando pedidos repetidos à PokéAPI.
+  - **Renderização eficiente:** Calcular valores derivados direto na renderização (evitar `useEffect` para isso), usar ternários em renderização condicional e salvar apenas dados essenciais e versionados no `localStorage`.
+- **Qualidade obrigatória:** Todo código deve passar em `npm test`, `npm run lint`, `npm run format:check` e `npm run build` antes de concluir qualquer alteração.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
