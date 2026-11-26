@@ -4,7 +4,9 @@ import {
   buildCatalogEntries,
   buildGenerationGameplayDiffs,
   detectSpecialFormFlags,
+  mapRawAbilityDetail,
   mapRawEncounters,
+  mapRawMoveDetail,
   mapRawMoves,
 } from "@/services/pokemon-mappers";
 
@@ -247,5 +249,116 @@ describe("mapeadores da PokéAPI", () => {
     assert.equal(findMove(4, "bite").damageClass, "physical");
 
     assert.equal(findMove(1, "swords-dance").damageClass, "status");
+  });
+
+  it("mapeia detalhes de um golpe substituindo $effect_chance e pegando a descrição mais recente", () => {
+    const rawFlamethrower = {
+      id: 53,
+      name: "flamethrower",
+      names: [{ name: "Flamethrower", language: { name: "en" } }],
+      type: { name: "fire" },
+      damage_class: { name: "special" },
+      power: 90,
+      accuracy: 100,
+      pp: 15,
+      priority: 0,
+      effect_chance: 10,
+      target: { name: "selected-pokemon" },
+      generation: { name: "generation-i" },
+      effect_entries: [
+        {
+          language: { name: "en" },
+          short_effect: "Has a $effect_chance% chance to burn the target.",
+          effect: "Inflicts regular damage.\nHas a $effect_chance% chance to burn the target.",
+        },
+      ],
+      flavor_text_entries: [
+        {
+          language: { name: "en" },
+          flavor_text: "An attack that may\ninflict a burn.",
+          version_group: { name: "gold-silver" },
+        },
+        {
+          language: { name: "en" },
+          flavor_text: "The target is scorched with an intense\fblast of fire.",
+          version_group: { name: "scarlet-violet" },
+        },
+      ],
+      stat_changes: [],
+      meta: {
+        ailment: { name: "burn" },
+        ailment_chance: 10,
+        flinch_chance: 0,
+        crit_rate: 0,
+        drain: 0,
+        healing: 0,
+        min_hits: null,
+        max_hits: null,
+        min_turns: null,
+        max_turns: null,
+        stat_chance: 0,
+      },
+    };
+
+    const mapped = mapRawMoveDetail(rawFlamethrower);
+    assert.equal(mapped.name, "Flamethrower");
+    assert.equal(mapped.type, "fire");
+    assert.equal(mapped.damageClass, "special");
+    assert.equal(mapped.power, 90);
+    assert.equal(mapped.accuracy, 100);
+    assert.equal(mapped.pp, 15);
+    assert.equal(mapped.introducedGeneration, 1);
+    assert.equal(mapped.shortEffect, "Has a 10% chance to burn the target.");
+    assert.equal(mapped.effect, "Inflicts regular damage. Has a 10% chance to burn the target.");
+    assert.equal(mapped.flavorText, "The target is scorched with an intense blast of fire.");
+    assert.equal(mapped.meta.ailment, "burn");
+  });
+
+  it("mapeia detalhes de uma habilidade incluindo histórico de mudanças e fallback de flavor text", () => {
+    const rawIntimidate = {
+      id: 22,
+      name: "intimidate",
+      names: [{ name: "Intimidate", language: { name: "en" } }],
+      generation: { name: "generation-iii" },
+      is_main_series: true,
+      effect_entries: [
+        {
+          language: { name: "en" },
+          short_effect: "Lowers opponents' Attack one stage upon entering battle.",
+          effect: "When this Pokémon enters battle, the opponent's Attack is lowered by one stage.",
+        },
+      ],
+      flavor_text_entries: [
+        {
+          language: { name: "en" },
+          flavor_text: "The Pokémon intimidates opposing Pokémon\nupon entering battle.",
+          version_group: { name: "scarlet-violet" },
+        },
+      ],
+      effect_changes: [
+        {
+          version_group: { name: "black-white" },
+          effect_entries: [
+            {
+              language: { name: "en" },
+              effect: "Does not trigger against Substitute in older mechanics.",
+            },
+          ],
+        },
+      ],
+      pokemon: [{ pokemon: { name: "gyarados" } }, { pokemon: { name: "arcanine" } }],
+    };
+
+    const mapped = mapRawAbilityDetail(rawIntimidate);
+    assert.equal(mapped.name, "Intimidate");
+    assert.equal(mapped.introducedGeneration, 3);
+    assert.equal(mapped.shortEffect, "Lowers opponents' Attack one stage upon entering battle.");
+    assert.equal(
+      mapped.flavorText,
+      "The Pokémon intimidates opposing Pokémon upon entering battle.",
+    );
+    assert.equal(mapped.effectChanges.length, 1);
+    assert.equal(mapped.effectChanges[0].generation, 5);
+    assert.equal(mapped.pokemonCount, 2);
   });
 });

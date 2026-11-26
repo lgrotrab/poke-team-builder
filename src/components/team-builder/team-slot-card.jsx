@@ -126,87 +126,90 @@ export const TeamSlotCard = memo(function TeamSlotCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono text-[11px] font-bold text-zinc-500">
-                {formatDexNumber(activePokemon.nationalDexNumber)}
-              </span>
-              {regionalBadge ? (
-                <span
-                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${regionalBadge.badgeClass}`}
-                >
-                  {regionalBadge.label}
+        {/* Área clicável do Pokémon ativo no slot: abre o modal de detalhes completos */}
+        <button
+          type="button"
+          onClick={() => onInspectPokemon(activePokemon)}
+          onMouseEnter={() => onPrefetchPokemon?.(activePokemon.slug)}
+          onFocus={() => onPrefetchPokemon?.(activePokemon.slug)}
+          aria-label={`Ver detalhes completos de ${activePokemon.displayName}`}
+          className="group w-full cursor-pointer rounded-xl text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pokedex-red)]"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[11px] font-bold text-zinc-500">
+                  {formatDexNumber(activePokemon.nationalDexNumber)}
                 </span>
-              ) : null}
+                {regionalBadge ? (
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${regionalBadge.badgeClass}`}
+                  >
+                    {regionalBadge.label}
+                  </span>
+                ) : null}
+              </div>
+              <h3 className="truncate text-base font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-[var(--pokedex-red)]">
+                {activePokemon.displayName}
+              </h3>
             </div>
-            <h3 className="truncate text-base font-extrabold tracking-tight text-zinc-900">
-              {activePokemon.displayName}
-            </h3>
+
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-700 transition-colors group-hover:border-[var(--pokedex-red)] group-hover:bg-red-50 group-hover:text-[var(--pokedex-red)]">
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Detalhes</span>
+            </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onInspectPokemon(activePokemon)}
-            onMouseEnter={() => onPrefetchPokemon?.(activePokemon.slug)}
-            onFocus={() => onPrefetchPokemon?.(activePokemon.slug)}
-            aria-label={`Ver detalhes completos de ${activePokemon.displayName}`}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-700 transition-colors hover:border-[var(--pokedex-red)] hover:bg-red-50 hover:text-[var(--pokedex-red)]"
-          >
-            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Detalhes</span>
-          </button>
-        </div>
-
-        <div className="my-3 flex items-center gap-3 rounded-xl border border-zinc-100 bg-zinc-50 p-3">
-          <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
-            <Image
-              src={activeImageSrc}
-              alt={activePokemon.displayName}
-              width={80}
-              height={80}
-              className="h-20 w-20 object-contain drop-shadow-xs"
-              onError={() => markSlugFailed(activePokemon.slug)}
-            />
-          </div>
-
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap gap-1">
-              {activePokemon.types.map((type) => (
-                <PokemonTypeBadge key={type} type={type} />
-              ))}
+          <div className="my-3 flex items-center gap-3 rounded-xl border border-zinc-100 bg-zinc-50 p-3 transition-colors group-hover:border-red-200 group-hover:bg-red-50/40">
+            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
+              <Image
+                src={activeImageSrc}
+                alt={activePokemon.displayName}
+                width={80}
+                height={80}
+                className="h-20 w-20 object-contain drop-shadow-xs transition-transform group-hover:scale-105"
+                onError={() => markSlugFailed(activePokemon.slug)}
+              />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] font-bold text-yellow-300">
-                BST {activePokemon.bst}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold ${attackerMeta.badgeClass}`}
-              >
-                <AttackerIcon className="h-2.5 w-2.5" aria-hidden="true" />
-                {attackerMeta.label}
-              </span>
-            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap gap-1">
+                {activePokemon.types.map((type) => (
+                  <PokemonTypeBadge key={type} type={type} />
+                ))}
+              </div>
 
-            <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-600">
-              <span>
-                ATK <strong className="text-zinc-900">{activePokemon.stats.attack}</strong>
-              </span>
-              <span>
-                SPA <strong className="text-zinc-900">{activePokemon.stats.specialAttack}</strong>
-              </span>
-              <span>
-                SPE <strong className="text-zinc-900">{activePokemon.stats.speed}</strong>
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] font-bold text-yellow-300">
+                  BST {activePokemon.bst}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold ${attackerMeta.badgeClass}`}
+                >
+                  <AttackerIcon className="h-2.5 w-2.5" aria-hidden="true" />
+                  {attackerMeta.label}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-600">
+                <span>
+                  ATK <strong className="text-zinc-900">{activePokemon.stats.attack}</strong>
+                </span>
+                <span>
+                  SPA <strong className="text-zinc-900">{activePokemon.stats.specialAttack}</strong>
+                </span>
+                <span>
+                  SPE <strong className="text-zinc-900">{activePokemon.stats.speed}</strong>
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        </button>
 
-        {/* Três opções clicáveis que trocam o Pokémon do slot e atualizam a análise na hora */}
+        {/* Três opções clicáveis: clicar em outra troca o slot; clicar na já selecionada abre os detalhes */}
         <div className="mt-auto space-y-1.5 border-t border-zinc-100 pt-3">
           <span className="block text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
-            Recomendações ({slot.recommendations.length}) — clique para alternar
+            Recomendações ({slot.recommendations.length}) — clique para alternar ou ver detalhes
           </span>
 
           <div className="grid grid-cols-3 gap-1.5">
@@ -221,13 +224,25 @@ export const TeamSlotCard = memo(function TeamSlotCard({
                 <button
                   key={rec.slug}
                   type="button"
-                  onClick={() => onSelectRecommendation(slot.slotIndex, recIndex)}
+                  onClick={() => {
+                    if (isSelected) {
+                      onInspectPokemon(rec);
+                      return;
+                    }
+                    onSelectRecommendation(slot.slotIndex, recIndex);
+                  }}
                   onMouseEnter={() => onPrefetchPokemon?.(rec.slug)}
+                  onFocus={() => onPrefetchPokemon?.(rec.slug)}
                   aria-pressed={isSelected}
+                  aria-label={
+                    isSelected
+                      ? `Ver detalhes completos de ${rec.displayName}`
+                      : `Selecionar ${rec.displayName} para o slot ${slot.slotIndex + 1}`
+                  }
                   className={
                     isSelected
-                      ? "flex flex-col items-center rounded-xl border-2 border-[var(--pokedex-red)] bg-red-50/80 p-1.5 text-center shadow-2xs transition-all"
-                      : "flex flex-col items-center rounded-xl border border-zinc-200 bg-white p-1.5 text-center transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50/50"
+                      ? "flex cursor-pointer flex-col items-center rounded-xl border-2 border-[var(--pokedex-red)] bg-red-50/80 p-1.5 text-center shadow-2xs transition-all hover:bg-red-100/70"
+                      : "flex cursor-pointer flex-col items-center rounded-xl border border-zinc-200 bg-white p-1.5 text-center transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50/50"
                   }
                 >
                   <Image

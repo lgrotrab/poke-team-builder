@@ -656,3 +656,144 @@ export function buildGenerationGameplayDiffs(raw, introducedGeneration, allMoves
 
   return diffs;
 }
+
+// Limpa quebras de linha e espaços extras vindos dos textos da PokéAPI
+function normalizePokeApiText(text) {
+  if (!text) {
+    return null;
+  }
+  const cleaned = text
+    .replace(/[\f\n\r]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+// Substitui o marcador "$effect_chance" pelo número real de chance de efeito do golpe
+function formatMoveEffectText(text, effectChance) {
+  const cleaned = normalizePokeApiText(text);
+  if (!cleaned) {
+    return null;
+  }
+  if (effectChance === null || effectChance === undefined) {
+    return cleaned;
+  }
+  return cleaned.replace(/\$effect_chance/g, String(effectChance));
+}
+
+// Busca o nome oficial em inglês na lista de idiomas da PokéAPI
+function pickEnglishName(names, fallbackSlug) {
+  const match = (names ?? []).find((entry) => entry.language?.name === "en");
+  return match?.name ?? toTitleCaseSlug(fallbackSlug);
+}
+
+// Pega a descrição de jogo em inglês mais recente (priorizando gerações mais novas)
+function pickLatestEnglishFlavorText(entries) {
+  let bestText = null;
+  let bestGen = -1;
+
+  for (const entry of entries ?? []) {
+    if (entry.language?.name !== "en") {
+      continue;
+    }
+    const text = normalizePokeApiText(entry.flavor_text);
+    if (!text) {
+      continue;
+    }
+    const gen = getGenerationForVersionGroup(entry.version_group?.name) ?? 0;
+    if (gen >= bestGen) {
+      bestGen = gen;
+      bestText = text;
+    }
+  }
+
+  return bestText;
+}
+
+// Transforma a resposta de /move/{slug} nos detalhes exibidos ao clicar em um golpe
+export function mapRawMoveDetail(raw) {
+  const effectChance = typeof raw.effect_chance === "number" ? raw.effect_chance : null;
+  const englishEffect = (raw.effect_entries ?? []).find((entry) => entry.language?.name === "en");
+  const rawType = raw.type?.name ?? null;
+  const type = rawType && VALID_TYPE_SET.has(rawType) ? rawType : null;
+  const damageClass = raw.damage_class?.name ?? null;
+
+  const statChanges = (raw.stat_changes ?? [])
+    .filter((entry) => entry?.stat?.name && typeof entry.change === "number" && entry.change !== 0)
+    .map((entry) => ({
+      stat: entry.stat.name,
+      change: entry.change,
+    }));
+
+  const rawMeta = raw.meta ?? null;
+  const meta = rawMeta
+    ? {
+        ailment:
+          rawMeta.ailment?.name && rawMeta.ailment.name !== "none" ? rawMeta.ailment.name : null,
+        ailmentChance: rawMeta.ailment_chance ?? 0,
+        flinchChance: rawMeta.flinch_chance ?? 0,
+        critRate: rawMeta.crit_rate ?? 0,
+        drain: rawMeta.drain ?? 0,
+        healing: rawMeta.healing ?? 0,
+        minHits: rawMeta.min_hits ?? null,
+        maxHits: rawMeta.max_hits ?? null,
+        minTurns: rawMeta.min_turns ?? null,
+        maxTurns: rawMeta.max_turns ?? null,
+        statChance: rawMeta.stat_chance ?? 0,
+      }
+    : null;
+
+  return {
+    id: raw.id,
+    slug: raw.name,
+    name: pickEnglishName(raw.names, raw.name),
+    type,
+    damageClass,
+    power: typeof raw.power === "number" ? raw.power : null,
+    accuracy: typeof raw.accuracy === "number" ? raw.accuracy : null,
+    pp: typeof raw.pp === "number" ? raw.pp : null,
+    priority: typeof raw.priority === "number" ? raw.priority : 0,
+    effectChance,
+    target: raw.target?.name ?? null,
+    introducedGeneration: parseGenerationSlug(raw.generation?.name),
+    shortEffect: formatMoveEffectText(englishEffect?.short_effect, effectChance),
+    effect: formatMoveEffectText(englishEffect?.effect, effectChance),
+    flavorText: pickLatestEnglishFlavorText(raw.flavor_text_entries),
+    statChanges,
+    meta,
+  };
+}
+
+// Transforma a resposta de /ability/{slug} nos detalhes exibidos ao clicar em uma habilidade
+export function mapRawAbilityDetail(raw) {
+  const englishEffect = (raw.effect_entries ?? []).find((entry) => entry.language?.name === "en");
+
+  const effectChanges = (raw.effect_changes ?? [])
+    .map((change) => {
+      const enEntry = (change.effect_entries ?? []).find((entry) => entry.language?.name === "en");
+      const text = normalizePokeApiText(enEntry?.effect);
+      if (!text) {
+        return null;
+      }
+      const versionGroupSlug = change.version_group?.name ?? "";
+      return {
+        versionGroup: toTitleCaseSlug(versionGroupSlug),
+        generation: getGenerationForVersionGroup(versionGroupSlug),
+        effect: text,
+      };
+    })
+    .filter(Boolean);
+
+  return {
+    id: raw.id,
+    slug: raw.name,
+    name: pickEnglishName(raw.names, raw.name),
+    introducedGeneration: parseGenerationSlug(raw.generation?.name),
+    isMainSeries: raw.is_main_series ?? true,
+    shortEffect: normalizePokeApiText(englishEffect?.short_effect),
+    effect: normalizePokeApiText(englishEffect?.effect),
+    flavorText: pickLatestEnglishFlavorText(raw.flavor_text_entries),
+    effectChanges,
+    pokemonCount: Array.isArray(raw.pokemon) ? raw.pokemon.length : 0,
+  };
+}

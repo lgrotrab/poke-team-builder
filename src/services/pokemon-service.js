@@ -9,8 +9,10 @@ import {
   extractIdFromUrl,
   extractRegionalFormOptions,
   mapRawAbilities,
+  mapRawAbilityDetail,
   mapRawEncounters,
   mapRawEvolutionChain,
+  mapRawMoveDetail,
   mapRawMoves,
   mapRawPokemonToSummary,
 } from "@/services/pokemon-mappers";
@@ -25,6 +27,8 @@ const detailCache = new AsyncCache({ maxEntries: 400, defaultTtlMs: DETAIL_TTL_M
 const typeSlugsCache = new AsyncCache({ maxEntries: 24, defaultTtlMs: LONG_TTL_MS });
 const playableGenerationSlugsCache = new AsyncCache({ maxEntries: 12, defaultTtlMs: LONG_TTL_MS });
 const moveMetadataCache = new AsyncCache({ maxEntries: 2, defaultTtlMs: LONG_TTL_MS });
+const moveDetailCache = new AsyncCache({ maxEntries: 500, defaultTtlMs: LONG_TTL_MS });
+const abilityDetailCache = new AsyncCache({ maxEntries: 350, defaultTtlMs: LONG_TTL_MS });
 
 const MOVE_DAMAGE_CLASSES = ["physical", "special", "status"];
 const DETAIL_CACHE_VERSION = "v3";
@@ -309,4 +313,22 @@ export async function getPokemonDetail(idOrSlug) {
   }
 
   return detail;
+}
+
+// Busca e guarda em cache os detalhes completos de um golpe (poder, precisão, PP e efeitos)
+export async function getMoveDetail(slug) {
+  const key = String(slug).trim().toLowerCase();
+  return moveDetailCache.getOrLoad(key, async () => {
+    const raw = await fetchPokeApi(`/move/${key}`, { ttlMs: LONG_TTL_MS });
+    return mapRawMoveDetail(raw);
+  });
+}
+
+// Busca e guarda em cache os detalhes completos de uma habilidade (efeito em batalha e histórico)
+export async function getAbilityDetail(slug) {
+  const key = String(slug).trim().toLowerCase();
+  return abilityDetailCache.getOrLoad(key, async () => {
+    const raw = await fetchPokeApi(`/ability/${key}`, { ttlMs: LONG_TTL_MS });
+    return mapRawAbilityDetail(raw);
+  });
 }

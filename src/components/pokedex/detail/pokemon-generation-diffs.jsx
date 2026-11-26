@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRightLeft, Layers } from "lucide-react";
+import { ArrowRightLeft, Info, Layers } from "lucide-react";
 import { GENERATION_BY_ID } from "@/lib/generations";
+import { prefetchEntryDetail } from "@/hooks/use-entry-detail";
 import { PokemonMovesPanel } from "@/components/pokedex/detail/pokemon-moves-panel";
 import { PokemonTypeBadge } from "@/components/pokedex/pokemon-type-badge";
 
@@ -29,6 +30,7 @@ export function PokemonGenerationDiffs({
   currentTypes,
   currentAbilities,
   initialGeneration = null,
+  onSelectEntry,
 }) {
   const defaultGen =
     (initialGeneration && diffs.some((entry) => entry.generation === initialGeneration)
@@ -169,12 +171,24 @@ export function PokemonGenerationDiffs({
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {activeDiff.abilities.map((ability) => (
-                  <span
+                  <button
                     key={`${ability.slot}-${ability.slug}`}
+                    type="button"
+                    onClick={() =>
+                      onSelectEntry?.({
+                        kind: "ability",
+                        slug: ability.slug,
+                        name: ability.name,
+                        isHidden: ability.isHidden,
+                      })
+                    }
+                    onMouseEnter={() => prefetchEntryDetail("ability", ability.slug)}
+                    onFocus={() => prefetchEntryDetail("ability", ability.slug)}
+                    aria-label={`Ver detalhes da habilidade ${ability.name}`}
                     className={
                       ability.isHidden
-                        ? "inline-flex items-center gap-1 rounded-lg border border-purple-300 bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-900"
-                        : "inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-800"
+                        ? "inline-flex cursor-pointer items-center gap-1 rounded-lg border border-purple-300 bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-900 transition-colors hover:border-purple-500 hover:bg-purple-100"
+                        : "inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-800 transition-colors hover:border-[var(--pokedex-red)] hover:bg-red-50 hover:text-[var(--pokedex-red)]"
                     }
                   >
                     <span>{ability.name}</span>
@@ -183,7 +197,8 @@ export function PokemonGenerationDiffs({
                         Hidden
                       </span>
                     ) : null}
-                  </span>
+                    <Info className="h-3 w-3 opacity-60" aria-hidden="true" />
+                  </button>
                 ))}
               </div>
             )}
@@ -207,6 +222,8 @@ export function PokemonGenerationDiffs({
           <PokemonMovesPanel
             key={activeDiff.generation}
             moves={activeDiff.moves}
+            onSelectMove={onSelectEntry}
+            generationContext={activeDiff.generation}
             emptyMessage={`Nenhum move nativo catalogado na PokéAPI para a Geração ${activeMeta?.romanNumeral ?? activeDiff.generation}.`}
           />
         </div>

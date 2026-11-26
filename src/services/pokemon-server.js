@@ -1,6 +1,8 @@
 import { cache } from "react";
 import { cacheLife } from "next/cache";
 import {
+  getAbilityDetail,
+  getMoveDetail,
   getPokemonCatalog,
   getPokemonDetail,
   getPokemonSummary,
@@ -61,3 +63,19 @@ async function loadCachedPokedexPage(
 }
 
 export const getServerPokedexPage = cache(loadCachedPokedexPage);
+
+async function loadCachedMoveDetail(slug) {
+  "use cache";
+  cacheLife("days");
+  return getMoveDetail(slug);
+}
+
+export const getServerMoveDetail = cache(loadCachedMoveDetail);
+
+async function loadCachedAbilityDetail(slug) {
+  "use cache";
+  cacheLife("days");
+  return getAbilityDetail(slug);
+}
+
+export const getServerAbilityDetail = cache(loadCachedAbilityDetail);

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import {
   AlertTriangle,
   Flame,
   GitBranch,
+  Info,
   Layers,
   MapPin,
   RefreshCw,
@@ -17,7 +18,9 @@ import {
 } from "lucide-react";
 import { GENERATION_BY_ID } from "@/lib/generations";
 import { POKEMON_TYPE_STYLES, REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
+import { prefetchEntryDetail } from "@/hooks/use-entry-detail";
 import { usePokemonDetail } from "@/hooks/use-pokemon-detail";
+import { EntryDetailOverlay } from "@/components/pokedex/detail/entry-detail-overlay";
 import { EvolutionChainTree } from "@/components/pokedex/detail/evolution-chain-tree";
 import { PokemonEncountersPanel } from "@/components/pokedex/detail/pokemon-encounters-panel";
 import { PokemonGenerationDiffs } from "@/components/pokedex/detail/pokemon-generation-diffs";
@@ -56,7 +59,13 @@ function DetailModalSkeleton() {
 }
 
 // Conteúdo interno do modal; reinicia abas e filtros automaticamente ao trocar de Pokémon ou forma
-function PokemonDetailContent({ detail, isUpdating, initialGeneration, onSelectSlug }) {
+function PokemonDetailContent({
+  detail,
+  isUpdating,
+  initialGeneration,
+  onSelectSlug,
+  onSelectEntry,
+}) {
   const [activeTab, setActiveTab] = useState("overview");
   const [failedPrimarySlug, setFailedPrimarySlug] = useState(null);
 
@@ -253,17 +262,34 @@ function PokemonDetailContent({ detail, isUpdating, initialGeneration, onSelectS
         {activeTab === "overview" ? (
           <div className="space-y-5">
             <div className="space-y-2.5">
-              <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
-                Abilities
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
+                  Abilities
+                </h3>
+                <span className="text-[11px] text-zinc-500">
+                  Clique em uma habilidade para ver detalhes
+                </span>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {detail.abilities.map((ability) => (
-                  <div
+                  <button
                     key={`${ability.slot}-${ability.slug}`}
+                    type="button"
+                    onClick={() =>
+                      onSelectEntry({
+                        kind: "ability",
+                        slug: ability.slug,
+                        name: ability.name,
+                        isHidden: ability.isHidden,
+                      })
+                    }
+                    onMouseEnter={() => prefetchEntryDetail("ability", ability.slug)}
+                    onFocus={() => prefetchEntryDetail("ability", ability.slug)}
+                    aria-label={`Ver detalhes da habilidade ${ability.name}`}
                     className={
                       ability.isHidden
-                        ? "inline-flex items-center gap-2 rounded-xl border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-bold text-purple-950"
-                        : "inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-bold text-zinc-800"
+                        ? "inline-flex cursor-pointer items-center gap-2 rounded-xl border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-bold text-purple-950 transition-colors hover:border-purple-500 hover:bg-purple-100"
+                        : "inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-bold text-zinc-800 transition-colors hover:border-[var(--pokedex-red)] hover:bg-red-50 hover:text-[var(--pokedex-red)]"
                     }
                   >
                     <span>{ability.name}</span>
@@ -272,7 +298,8 @@ function PokemonDetailContent({ detail, isUpdating, initialGeneration, onSelectS
                         Hidden Ability
                       </span>
                     ) : null}
-                  </div>
+                    <Info className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
+                  </button>
                 ))}
               </div>
             </div>
@@ -288,7 +315,16 @@ function PokemonDetailContent({ detail, isUpdating, initialGeneration, onSelectS
         ) : null}
 
         {activeTab === "moves" ? (
-          <PokemonMovesPanel key={`all-moves-${detail.slug}`} moves={detail.moves} />
+          <div className="space-y-2">
+            <p className="text-[11px] text-zinc-500">
+              Clique em qualquer move da lista para ver poder, precisão, PP e efeitos em batalha.
+            </p>
+            <PokemonMovesPanel
+              key={`all-moves-${detail.slug}`}
+              moves={detail.moves}
+              onSelectMove={onSelectEntry}
+            />
+          </div>
         ) : null}
 
         {activeTab === "encounters" ? (
@@ -302,6 +338,7 @@ function PokemonDetailContent({ detail, isUpdating, initialGeneration, onSelectS
             currentTypes={detail.types}
             currentAbilities={detail.abilities}
             initialGeneration={initialGeneration}
+            onSelectEntry={onSelectEntry}
           />
         ) : null}
       </div>
@@ -318,24 +355,44 @@ export function PokemonDetailModal({
   onClose,
 }) {
   const { detail, isLoading, error, retry } = usePokemonDetail(slug);
+  const [inspectedEntry, setInspectedEntry] = useState(null);
+  const hasInspectedEntry = inspectedEntry !== null;
 
-  // Trava a rolagem da página de fundo enquanto o modal está aberto e escuta a tecla Esc
+  const handleSelectSlug = useCallback(
+    (nextSlug) => {
+      setInspectedEntry(null);
+      onSelectSlug(nextSlug);
+    },
+    [onSelectSlug],
+  );
+
+  // Trava a rolagem da página de fundo enquanto o modal está aberto
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
+  // Esc fecha primeiro o painel de move/habilidade; se não houver painel aberto, fecha o modal
+  useEffect(() => {
     function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        onClose();
+      if (event.key !== "Escape") {
+        return;
       }
+      if (hasInspectedEntry) {
+        setInspectedEntry(null);
+        return;
+      }
+      onClose();
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose]);
+  }, [hasInspectedEntry, onClose]);
 
   const titleName =
     detail?.displayName ??
@@ -353,7 +410,7 @@ export function PokemonDetailModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-4 border-[var(--pokedex-red-deep)] bg-white shadow-2xl"
+        className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-4 border-[var(--pokedex-red-deep)] bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b-4 border-[var(--pokedex-red-deep)] bg-[var(--pokedex-red)] px-4 py-3 text-white sm:px-6">
@@ -411,10 +468,19 @@ export function PokemonDetailModal({
               detail={detail}
               isUpdating={isLoading}
               initialGeneration={initialGeneration}
-              onSelectSlug={onSelectSlug}
+              onSelectSlug={handleSelectSlug}
+              onSelectEntry={setInspectedEntry}
             />
           )}
         </div>
+
+        {inspectedEntry ? (
+          <EntryDetailOverlay
+            key={`${inspectedEntry.kind}-${inspectedEntry.slug}`}
+            entry={inspectedEntry}
+            onClose={() => setInspectedEntry(null)}
+          />
+        ) : null}
       </div>
     </div>
   );
