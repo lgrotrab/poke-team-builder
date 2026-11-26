@@ -1,0 +1,8 @@
+.next/
+node_modules/
+out/
+build/
+coverage/
+package-lock.json
+.agents/
+next-env.d.ts
