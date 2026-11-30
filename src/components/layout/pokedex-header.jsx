@@ -38,7 +38,7 @@ export function PokedexHeader() {
             <span className="text-lg leading-tight font-extrabold tracking-tight text-white sm:text-xl">
               Pokédex Team Builder
             </span>
-            <span className="text-xs font-medium text-red-100">
+            <span className="text-xs font-medium text-white">
               Gerações I – IX • Nacional &amp; Formas Regionais
             </span>
           </div>

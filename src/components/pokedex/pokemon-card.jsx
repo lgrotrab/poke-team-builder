@@ -8,7 +8,13 @@ import { PokemonStatBars } from "@/components/pokedex/pokemon-stat-bars";
 import { PokemonTypeBadge } from "@/components/pokedex/pokemon-type-badge";
 
 // Card individual da grade da Pokédex; só redesenha quando seus próprios dados mudam
-export const PokemonCard = memo(function PokemonCard({ pokemon, onSelect, onPrefetch }) {
+export const PokemonCard = memo(function PokemonCard({
+  pokemon,
+  eagerImage = false,
+  highPriorityImage = false,
+  onSelect,
+  onPrefetch,
+}) {
   // Se a arte oficial falhar ao carregar, troca automaticamente para o sprite clássico
   const [failedPrimarySlug, setFailedPrimarySlug] = useState(null);
 
@@ -32,7 +38,6 @@ export const PokemonCard = memo(function PokemonCard({ pokemon, onSelect, onPref
         onMouseEnter={() => onPrefetch?.(pokemon.slug)}
         onFocus={() => onPrefetch?.(pokemon.slug)}
         className="flex flex-1 flex-col p-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pokedex-blue)] focus-visible:ring-inset"
-        aria-label={`Ver detalhes de ${pokemon.displayName} (${formatDexNumber(pokemon.nationalDexNumber)})`}
       >
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono text-xs font-bold text-zinc-500">
@@ -58,9 +63,11 @@ export const PokemonCard = memo(function PokemonCard({ pokemon, onSelect, onPref
           <Image
             src={imageSrc}
             alt={pokemon.displayName}
-            width={128}
-            height={128}
-            sizes="(max-width: 640px) 45vw, (max-width: 1024px) 28vw, 180px"
+            width={112}
+            height={112}
+            loading={eagerImage ? "eager" : "lazy"}
+            fetchPriority={highPriorityImage ? "high" : undefined}
+            sizes="112px"
             className="h-28 w-28 object-contain drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
             onError={() => {
               if (failedPrimarySlug !== pokemon.slug && pokemon.fallbackSpriteUrl) {

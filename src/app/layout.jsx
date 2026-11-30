@@ -1,15 +1,17 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-// Carrega as fontes padrão do projeto no topo para evitar piscadas ao abrir a página
+// Carrega as fontes padrão sem deslocamento de layout em conexões lentas
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "optional",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "optional",
 });
 
 export const metadata = {

@@ -13,9 +13,10 @@ const nextConfig = {
       },
     ],
   },
-  // Carrega apenas os ícones realmente usados, mantendo o site leve
+  // Carrega apenas os ícones realmente usados e embute o CSS enxuto no HTML para eliminar bloqueio na 1ª visita
   experimental: {
     optimizePackageImports: ["lucide-react"],
+    inlineCss: true,
   },
   turbopack: {
     rules: {

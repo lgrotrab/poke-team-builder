@@ -146,10 +146,12 @@ export function PokedexExplorer({ initialData }) {
         <div
           className={`grid grid-cols-1 gap-4 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${isLoading ? "opacity-60" : "opacity-100"}`}
         >
-          {items.map((pokemon) => (
+          {items.map((pokemon, index) => (
             <PokemonCard
               key={pokemon.slug}
               pokemon={pokemon}
+              eagerImage={index < 4}
+              highPriorityImage={index === 0}
               onSelect={handleSelectPokemon}
               onPrefetch={prefetchPokemonDetail}
             />

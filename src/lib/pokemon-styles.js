@@ -2,19 +2,19 @@
 export const POKEMON_TYPE_STYLES = {
   normal: {
     label: "Normal",
-    badgeClass: "bg-stone-500 text-white border-stone-600",
+    badgeClass: "bg-stone-600 text-white border-stone-700",
     pillInactiveClass: "border-stone-300 text-stone-700 hover:bg-stone-100",
     accentHex: "#78716c",
   },
   fire: {
     label: "Fire",
-    badgeClass: "bg-orange-500 text-white border-orange-600",
+    badgeClass: "bg-orange-700 text-white border-orange-800",
     pillInactiveClass: "border-orange-300 text-orange-700 hover:bg-orange-50",
     accentHex: "#f97316",
   },
   water: {
     label: "Water",
-    badgeClass: "bg-sky-500 text-white border-sky-600",
+    badgeClass: "bg-sky-700 text-white border-sky-800",
     pillInactiveClass: "border-sky-300 text-sky-700 hover:bg-sky-50",
     accentHex: "#0ea5e9",
   },
@@ -26,7 +26,7 @@ export const POKEMON_TYPE_STYLES = {
   },
   grass: {
     label: "Grass",
-    badgeClass: "bg-emerald-500 text-white border-emerald-600",
+    badgeClass: "bg-emerald-700 text-white border-emerald-800",
     pillInactiveClass: "border-emerald-300 text-emerald-700 hover:bg-emerald-50",
     accentHex: "#10b981",
   },
@@ -56,19 +56,19 @@ export const POKEMON_TYPE_STYLES = {
   },
   flying: {
     label: "Flying",
-    badgeClass: "bg-indigo-400 text-white border-indigo-500",
+    badgeClass: "bg-indigo-600 text-white border-indigo-700",
     pillInactiveClass: "border-indigo-300 text-indigo-700 hover:bg-indigo-50",
     accentHex: "#818cf8",
   },
   psychic: {
     label: "Psychic",
-    badgeClass: "bg-pink-500 text-white border-pink-600",
+    badgeClass: "bg-pink-700 text-white border-pink-800",
     pillInactiveClass: "border-pink-300 text-pink-700 hover:bg-pink-50",
     accentHex: "#ec4899",
   },
   bug: {
     label: "Bug",
-    badgeClass: "bg-lime-600 text-white border-lime-700",
+    badgeClass: "bg-lime-700 text-white border-lime-800",
     pillInactiveClass: "border-lime-300 text-lime-800 hover:bg-lime-50",
     accentHex: "#65a30d",
   },
@@ -98,7 +98,7 @@ export const POKEMON_TYPE_STYLES = {
   },
   steel: {
     label: "Steel",
-    badgeClass: "bg-slate-500 text-white border-slate-600",
+    badgeClass: "bg-slate-600 text-white border-slate-700",
     pillInactiveClass: "border-slate-300 text-slate-700 hover:bg-slate-100",
     accentHex: "#64748b",
   },

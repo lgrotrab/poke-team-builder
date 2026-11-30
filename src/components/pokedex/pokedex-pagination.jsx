@@ -60,14 +60,14 @@ export function PokedexPagination({
         Pokémon
       </p>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={page <= 1 || isLoading}
           onClick={() => onPageChange(page - 1)}
           onMouseEnter={() => onPrefetchPage?.(page - 1)}
           onFocus={() => onPrefetchPage?.(page - 1)}
-          className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition-colors hover:border-[var(--pokedex-red)] hover:text-[var(--pokedex-red)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-bold text-zinc-800 transition-colors hover:border-[var(--pokedex-red)] hover:text-[var(--pokedex-red)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           <span>Anterior</span>
@@ -90,8 +90,8 @@ export function PokedexPagination({
                 onFocus={() => onPrefetchPage?.(item)}
                 className={
                   item === page
-                    ? "min-w-8 rounded-xl bg-[var(--pokedex-red)] px-2.5 py-1.5 font-mono text-xs font-bold text-white shadow-xs"
-                    : "min-w-8 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-zinc-700 transition-colors hover:border-[var(--pokedex-red)] hover:bg-white hover:text-[var(--pokedex-red)]"
+                    ? "min-h-10 min-w-9 rounded-xl bg-[var(--pokedex-red)] px-2.5 py-2 font-mono text-xs font-bold text-white shadow-xs"
+                    : "min-h-10 min-w-9 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 font-mono text-xs font-semibold text-zinc-700 transition-colors hover:border-[var(--pokedex-red)] hover:bg-white hover:text-[var(--pokedex-red)]"
                 }
               >
                 {item}
@@ -110,7 +110,7 @@ export function PokedexPagination({
           onClick={() => onPageChange(page + 1)}
           onMouseEnter={() => onPrefetchPage?.(page + 1)}
           onFocus={() => onPrefetchPage?.(page + 1)}
-          className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition-colors hover:border-[var(--pokedex-red)] hover:text-[var(--pokedex-red)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-bold text-zinc-800 transition-colors hover:border-[var(--pokedex-red)] hover:text-[var(--pokedex-red)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>Próxima</span>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />

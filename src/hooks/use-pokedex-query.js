@@ -41,27 +41,36 @@ export function usePokedexQuery({ initialData, pageSize = 24 }) {
   const [page, setPage] = useState(initialData?.page ?? 1);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Já aproveita os dados iniciais enviados pelo servidor para evitar uma nova chamada ao abrir o site
+  const initialUrl = initialData
+    ? buildApiUrl({
+        page: initialData.page,
+        pageSize: initialData.pageSize,
+        search: "",
+        type: null,
+        generation: null,
+        onlyNewInGeneration: false,
+      })
+    : null;
+
+  // Já aproveita os dados iniciais enviados pelo servidor sem acessar relógio ou cache durante o SSR
   const [fetchState, setFetchState] = useState(() => {
-    if (!initialData) {
+    if (!initialData || !initialUrl) {
       return { resolvedKey: null, data: null, error: null };
     }
 
-    const initialUrl = buildApiUrl({
-      page: initialData.page,
-      pageSize: initialData.pageSize,
-      search: "",
-      type: null,
-      generation: null,
-      onlyNewInGeneration: false,
-    });
-    CLIENT_QUERY_CACHE.set(initialUrl, initialData);
     return {
       resolvedKey: `${initialUrl}|0`,
       data: initialData,
       error: null,
     };
   });
+
+  // Registra os dados iniciais no cache do navegador apenas após montar, preservando o HTML estático do servidor
+  useEffect(() => {
+    if (initialData && initialUrl && !CLIENT_QUERY_CACHE.has(initialUrl)) {
+      CLIENT_QUERY_CACHE.set(initialUrl, initialData);
+    }
+  }, [initialData, initialUrl]);
 
   const deferredSearch = useDeferredValue(debouncedSearch);
 
@@ -89,7 +98,14 @@ export function usePokedexQuery({ initialData, pageSize = 24 }) {
     onlyNewInGeneration: selectedGeneration !== null && onlyNewInGeneration,
   });
   const requestKey = `${queryUrl}|${reloadNonce}`;
-  const cachedResult = reloadNonce === 0 ? CLIENT_QUERY_CACHE.get(queryUrl) : undefined;
+  const isInitialQuery = Boolean(
+    initialData && initialUrl && queryUrl === initialUrl && reloadNonce === 0,
+  );
+  const cachedResult = isInitialQuery
+    ? initialData
+    : typeof window !== "undefined" && reloadNonce === 0
+      ? CLIENT_QUERY_CACHE.get(queryUrl)
+      : undefined;
 
   // Busca os Pokémon na API apenas quando o resultado ainda não está guardado na memória
   useEffect(() => {
