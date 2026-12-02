@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, HardDrive, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { prefetchPokemonDetail } from "@/hooks/use-pokemon-detail";
 import { useTeamBuilder } from "@/hooks/use-team-builder";
 import { TeamAnalysisPanel } from "@/components/team-builder/team-analysis-panel";
@@ -57,7 +57,6 @@ export function TeamBuilderWorkspace() {
     lockedCount,
     isLoading,
     error,
-    restoredFromStorage,
     onModeChange,
     onGenerationChange,
     onOnlyNewChange,
@@ -86,25 +85,14 @@ export function TeamBuilderWorkspace() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
-            Team Builder Estratégico
-          </h1>
-          <p className="mt-1 text-sm text-zinc-600">
-            Monte times equilibrados ou totalmente aleatórios de 6 Pokémon na forma final com
-            análise de fraquezas, BST e equilíbrio físico/especial em tempo real.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-2 self-start rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-xs sm:self-auto">
-          <HardDrive className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-          <span>
-            {restoredFromStorage
-              ? "Time restaurado do navegador"
-              : "Salvo automaticamente no localStorage"}
-          </span>
-        </div>
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
+          Team Builder Estratégico
+        </h1>
+        <p className="mt-1 text-sm text-zinc-600">
+          Monte times equilibrados ou totalmente aleatórios de 6 Pokémon na forma final com análise
+          de fraquezas, BST e equilíbrio físico/especial em tempo real.
+        </p>
       </div>
 
       <TeamBuilderControls

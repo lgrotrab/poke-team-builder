@@ -25,7 +25,6 @@ export function PokedexExplorer({ initialData }) {
   const {
     data,
     isLoading,
-    isSearching,
     error,
     searchInput,
     selectedType,
@@ -63,24 +62,14 @@ export function PokedexExplorer({ initialData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
-            Pokédex Nacional
-          </h1>
-          <p className="mt-1 text-sm text-zinc-600">
-            Explore Pokémon das Gerações 1 a 9 e formas regionais (Alola, Galar, Hisui e Paldea) com
-            status base e detalhes completos em tempo real.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-2 self-start rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-xs sm:self-auto">
-          <span
-            className={`h-2.5 w-2.5 rounded-full ${isLoading || isSearching ? "animate-pulse bg-amber-400" : "bg-emerald-500"}`}
-            aria-hidden="true"
-          />
-          <span>{isLoading || isSearching ? "Sincronizando dados..." : "Cache ativo"}</span>
-        </div>
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
+          Pokédex Nacional
+        </h1>
+        <p className="mt-1 text-sm text-zinc-600">
+          Explore Pokémon das Gerações 1 a 9 e formas regionais (Alola, Galar, Hisui e Paldea) com
+          status base e detalhes completos em tempo real.
+        </p>
       </div>
 
       <PokedexFilters
