@@ -38,7 +38,7 @@ src/
   - **Pacote leve:** Evitar arquivos `index.js` que re-exportam tudo; importar diretamente do arquivo de origem e carregar componentes pesados (como modais) sob demanda com `next/dynamic`.
   - **Cache em camadas:** Reaproveitar respostas no servidor (`use cache` + `React.cache()`) e na memória com tempo de validade, evitando pedidos repetidos à PokéAPI.
   - **Renderização eficiente:** Calcular valores derivados direto na renderização (evitar `useEffect` para isso), usar ternários em renderização condicional e salvar apenas dados essenciais e versionados no `localStorage`.
-- **Qualidade obrigatória:** Todo código deve passar em `npm test`, `npm run lint`, `npm run format:check` e `npm run build` antes de concluir qualquer alteração.
+- **Qualidade obrigatória:** Todo código deve passar em `npm test` e `npm run build` antes de concluir qualquer alteração. Lint e formatação ficam sob responsabilidade do Husky + `lint-staged` no `git commit` (não rodar `npm run lint` nem `npm run format:check` automaticamente, apenas se solicitado).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
