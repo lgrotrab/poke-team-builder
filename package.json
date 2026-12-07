@@ -11,7 +11,7 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --import ./scripts/js-alias-register.mjs --test \"src/**/*.test.js\"",
+    "test": "node --import ./scripts/js-alias-register.mjs --test \"lib/**/*.test.js\"",
     "prepare": "husky"
   },
   "dependencies": {

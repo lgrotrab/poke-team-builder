@@ -15,12 +15,9 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 ## Arquitetura de Pastas
 
 ```text
-src/
-  app/          # Rotas Next.js App Router, layouts, estilos globais e rotas de API
-  components/   # Componentes de UI reutilizáveis (layout, pokedex, team-builder)
-  services/     # Integração com a PokéAPI, mapeadores de dados e camada de cache
-  lib/          # Regras puras (cache em memória, tabela de tipos, gerações, algoritmo do Team Builder)
-  hooks/        # Hooks customizados de cliente (filtros, detalhes, persistência no navegador)
+app/          # Rotas Next.js App Router, layout raiz (cabeçalho/rodapé), estilos globais e rotas de API
+components/   # Componentes de UI compartilhados na raiz e agrupados em pokedex/ e team-builder/
+lib/          # Regras puras, integração com a PokéAPI (com cache), hooks de cliente e testes
 ```
 
 ## Convenções de Idioma e Domínio
