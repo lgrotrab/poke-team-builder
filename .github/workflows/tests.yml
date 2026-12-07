@@ -1,0 +1,35 @@
+name: Testes automatizados
+
+# Executa o build e os testes automatizados em Pull Requests
+on:
+  pull_request:
+
+# Limita o token do workflow apenas a leitura do repositório
+permissions:
+  contents: read
+
+# Cancela execuções antigas do mesmo Pull Request quando novos commits são enviados
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Build e Vitest
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js (LTS)
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar build e testes (Vitest)
+        run: npm test

@@ -10,7 +10,7 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 - **Estilização:** Tailwind CSS
 - **Ícones:** `lucide-react`
 - **Fonte de dados:** PokéAPI v2 (`https://pokeapi.co/api/v2`)
-- **Qualidade e Testes:** ESLint (flat config) e Prettier (`eslint-config-prettier` + `prettier-plugin-tailwindcss`)
+- **Qualidade e Testes:** ESLint (flat config), Prettier (`eslint-config-prettier` + `prettier-plugin-tailwindcss`) e Vitest
 
 ## Arquitetura de Pastas
 
