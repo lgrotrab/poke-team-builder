@@ -69,6 +69,7 @@ export function TeamBuilderWorkspace() {
     onGenerateTeam,
     onSelectRecommendation,
     onAssignPokemonToSlot,
+    onDiscardManualSlot,
     onToggleLock,
     onUnlockAll,
     onResetAll,
@@ -177,6 +178,7 @@ export function TeamBuilderWorkspace() {
               onInspectPokemon={handleInspectPokemon}
               onPrefetchPokemon={prefetchPokemonDetail}
               onOpenPicker={handleOpenPicker}
+              onDiscardManual={onDiscardManualSlot}
             />
           ))}
         </section>

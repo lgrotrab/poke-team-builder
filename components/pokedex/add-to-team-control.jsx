@@ -27,6 +27,7 @@ function buildSnapshotFromLiveSlots(teamSlots) {
         slotIndex: slot.slotIndex,
         role: slot.role,
         locked: slot.locked,
+        isManual: Boolean(slot.isManual),
         activeSlug: active?.slug ?? null,
         activeDisplayName: active?.displayName ?? null,
         activeDexNumber: active?.nationalDexNumber ?? null,
@@ -161,7 +162,9 @@ export function AddToTeamControl({
                 : slot.activeSlug
                   ? toTitleCaseSlug(slot.activeSlug)
                   : "Slot livre";
-              const roleLabel = SLOT_ROLE_LABELS[slot.role] ?? "Cobertura";
+              const roleLabel = slot.isManual
+                ? "Seleção manual"
+                : (SLOT_ROLE_LABELS[slot.role] ?? "Cobertura");
 
               return (
                 <button
