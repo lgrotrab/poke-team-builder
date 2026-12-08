@@ -2,7 +2,7 @@
 
 import { memo, useState } from "react";
 import Image from "next/image";
-import { Eye, Lock, ShieldCheck, Swords, Unlock, Wand2 } from "lucide-react";
+import { Eye, Lock, Search, ShieldCheck, Swords, Unlock, Wand2 } from "lucide-react";
 import { REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
 import { getAttackerProfile } from "@/lib/type-chart";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
@@ -33,13 +33,14 @@ const ATTACKER_BADGE = {
   },
 };
 
-// Card de um dos 6 slots do time: mostra o Pokémon ativo, botão de travar e 3 opções clicáveis
+// Card de um dos 6 slots do time: mostra o Pokémon ativo, botão de travar, busca manual e 3 opções clicáveis
 export const TeamSlotCard = memo(function TeamSlotCard({
   slot,
   onSelectRecommendation,
   onToggleLock,
   onInspectPokemon,
   onPrefetchPokemon,
+  onOpenPicker,
 }) {
   const [failedSlugs, setFailedSlugs] = useState(() => new Set());
 
@@ -64,8 +65,18 @@ export const TeamSlotCard = memo(function TeamSlotCard({
         <div className={`px-3.5 py-2 text-xs font-extrabold uppercase ${roleMeta.headerClass}`}>
           {roleTitle}
         </div>
-        <div className="flex flex-1 items-center justify-center p-8 text-center text-xs text-zinc-500">
-          Nenhum Pokémon elegível disponível com os filtros atuais.
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-xs text-zinc-500">
+          <span>Nenhum Pokémon elegível disponível com os filtros atuais.</span>
+          {onOpenPicker ? (
+            <button
+              type="button"
+              onClick={() => onOpenPicker(slot.slotIndex)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50 hover:text-[var(--pokedex-blue)]"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Escolher manualmente</span>
+            </button>
+          ) : null}
         </div>
       </article>
     );
@@ -207,10 +218,24 @@ export const TeamSlotCard = memo(function TeamSlotCard({
         </button>
 
         {/* Três opções clicáveis: clicar em outra troca o slot; clicar na já selecionada abre os detalhes */}
-        <div className="mt-auto space-y-1.5 border-t border-zinc-100 pt-3">
-          <span className="block text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
-            Recomendações ({slot.recommendations.length}) — clique para alternar ou ver detalhes
-          </span>
+        <div className="mt-auto space-y-2 border-t border-zinc-100 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
+              Recomendações ({slot.recommendations.length})
+            </span>
+
+            {onOpenPicker ? (
+              <button
+                type="button"
+                onClick={() => onOpenPicker(slot.slotIndex)}
+                aria-label={`Escolher manualmente outro Pokémon para o slot ${slot.slotIndex + 1}`}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-bold text-zinc-700 transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50 hover:text-[var(--pokedex-blue)]"
+              >
+                <Search className="h-3 w-3" aria-hidden="true" />
+                <span>Escolher outro</span>
+              </button>
+            ) : null}
+          </div>
 
           <div className="grid grid-cols-3 gap-1.5">
             {slot.recommendations.map((rec, recIndex) => {
