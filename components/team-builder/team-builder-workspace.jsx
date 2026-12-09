@@ -173,6 +173,7 @@ export function TeamBuilderWorkspace() {
             <TeamSlotCard
               key={slot.slotIndex}
               slot={slot}
+              generation={options.generation}
               onSelectRecommendation={onSelectRecommendation}
               onToggleLock={onToggleLock}
               onInspectPokemon={handleInspectPokemon}

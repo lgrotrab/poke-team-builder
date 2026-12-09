@@ -2,7 +2,19 @@
 
 import { memo, useState } from "react";
 import Image from "next/image";
-import { Eye, Lock, RotateCcw, Search, ShieldCheck, Swords, Unlock, Wand2 } from "lucide-react";
+import Link from "next/link";
+import {
+  ExternalLink,
+  Eye,
+  Lock,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Swords,
+  Unlock,
+  Wand2,
+} from "lucide-react";
+import { buildPokemonDetailHref } from "@/lib/pokemon-routes";
 import { REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
 import { getAttackerProfile } from "@/lib/type-chart";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
@@ -41,6 +53,7 @@ const ATTACKER_BADGE = {
 // Card de um dos 6 slots do time: mostra o Pokémon ativo, botão de travar e sugestões ou descarte da seleção manual
 export const TeamSlotCard = memo(function TeamSlotCard({
   slot,
+  generation = null,
   onSelectRecommendation,
   onToggleLock,
   onInspectPokemon,
@@ -102,6 +115,11 @@ export const TeamSlotCard = memo(function TeamSlotCard({
       ? activePokemon.fallbackSpriteUrl
       : activePokemon.spriteUrl;
 
+  const fullPageHref = buildPokemonDetailHref(activePokemon.slug, {
+    generation,
+    from: "/team-builder",
+  });
+
   return (
     <article
       className={
@@ -145,7 +163,60 @@ export const TeamSlotCard = memo(function TeamSlotCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        {/* Área clicável do Pokémon ativo no slot: abre o modal de detalhes completos */}
+        {/* Cabeçalho do Pokémon ativo com inspeção rápida no modal e abertura da página dedicada em nova aba */}
+        <div className="flex items-start justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onInspectPokemon(activePokemon)}
+            onMouseEnter={() => onPrefetchPokemon?.(activePokemon.slug)}
+            onFocus={() => onPrefetchPokemon?.(activePokemon.slug)}
+            aria-label={`Ver detalhes rápidos de ${activePokemon.displayName}`}
+            className="group min-w-0 flex-1 cursor-pointer rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pokedex-red)]"
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-[11px] font-bold text-zinc-500">
+                {formatDexNumber(activePokemon.nationalDexNumber)}
+              </span>
+              {regionalBadge ? (
+                <span
+                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${regionalBadge.badgeClass}`}
+                >
+                  {regionalBadge.label}
+                </span>
+              ) : null}
+            </div>
+            <h3 className="truncate text-base font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-[var(--pokedex-red)]">
+              {activePokemon.displayName}
+            </h3>
+          </button>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onInspectPokemon(activePokemon)}
+              onMouseEnter={() => onPrefetchPokemon?.(activePokemon.slug)}
+              onFocus={() => onPrefetchPokemon?.(activePokemon.slug)}
+              aria-label={`Inspecionar detalhes rápidos de ${activePokemon.displayName}`}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-700 transition-colors hover:border-[var(--pokedex-red)] hover:bg-red-50 hover:text-[var(--pokedex-red)]"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Detalhes</span>
+            </button>
+
+            <Link
+              href={fullPageHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Abrir página completa de ${activePokemon.displayName} em nova aba`}
+              aria-label={`Abrir página completa de ${activePokemon.displayName} em nova aba`}
+              className="inline-flex items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 p-1.5 text-zinc-700 transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50 hover:text-[var(--pokedex-blue)]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Área clicável do Pokémon ativo no slot: abre o modal rápido de detalhes */}
         <button
           type="button"
           onClick={() => onInspectPokemon(activePokemon)}
@@ -154,31 +225,6 @@ export const TeamSlotCard = memo(function TeamSlotCard({
           aria-label={`Ver detalhes completos de ${activePokemon.displayName}`}
           className="group w-full cursor-pointer rounded-xl text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pokedex-red)]"
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[11px] font-bold text-zinc-500">
-                  {formatDexNumber(activePokemon.nationalDexNumber)}
-                </span>
-                {regionalBadge ? (
-                  <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${regionalBadge.badgeClass}`}
-                  >
-                    {regionalBadge.label}
-                  </span>
-                ) : null}
-              </div>
-              <h3 className="truncate text-base font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-[var(--pokedex-red)]">
-                {activePokemon.displayName}
-              </h3>
-            </div>
-
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-700 transition-colors group-hover:border-[var(--pokedex-red)] group-hover:bg-red-50 group-hover:text-[var(--pokedex-red)]">
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Detalhes</span>
-            </span>
-          </div>
-
           <div className="my-3 flex items-center gap-3 rounded-xl border border-zinc-100 bg-zinc-50 p-3 transition-colors group-hover:border-red-200 group-hover:bg-red-50/40">
             <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
               <Image

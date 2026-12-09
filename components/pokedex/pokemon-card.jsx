@@ -2,17 +2,18 @@
 
 import { memo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { GENERATION_BY_ID } from "@/lib/generations";
 import { POKEMON_TYPE_STYLES, REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
 import { PokemonStatBars } from "@/components/pokemon-stat-bars";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
 
-// Card individual da grade da Pokédex; só redesenha quando seus próprios dados mudam
+// Card individual da grade da Pokédex; navega por URL dedicada e só redesenha quando seus dados mudam
 export const PokemonCard = memo(function PokemonCard({
   pokemon,
+  href,
   eagerImage = false,
   highPriorityImage = false,
-  onSelect,
   onPrefetch,
 }) {
   // Se a arte oficial falhar ao carregar, troca automaticamente para o sprite clássico
@@ -32,9 +33,8 @@ export const PokemonCard = memo(function PokemonCard({
     <article className="pokemon-card-item group relative flex flex-col overflow-hidden rounded-2xl border-2 border-zinc-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--pokedex-red)] hover:shadow-md">
       <div className="h-1.5 w-full" style={{ backgroundColor: accentHex }} aria-hidden="true" />
 
-      <button
-        type="button"
-        onClick={() => onSelect?.(pokemon)}
+      <Link
+        href={href}
         onMouseEnter={() => onPrefetch?.(pokemon.slug)}
         onFocus={() => onPrefetch?.(pokemon.slug)}
         className="flex flex-1 flex-col p-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pokedex-blue)] focus-visible:ring-inset"
@@ -92,7 +92,7 @@ export const PokemonCard = memo(function PokemonCard({
         <div className="mt-auto border-t border-zinc-100 pt-3">
           <PokemonStatBars stats={pokemon.stats} bst={pokemon.bst} />
         </div>
-      </button>
+      </Link>
     </article>
   );
 });

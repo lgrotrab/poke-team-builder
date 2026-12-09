@@ -1,8 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ChevronRight, CircleDot, Search, Swords, Wand2, X } from "lucide-react";
-import { prefetchEntryDetail } from "@/lib/use-pokemon-details";
+import { Fragment, useId, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
+import { prefetchEntryDetail, useEntryDetail } from "@/lib/use-pokemon-details";
+import {
+  EntryDetailErrorState,
+  EntryDetailSkeleton,
+  MoveCategoryBadge,
+  MoveDetailBody,
+} from "@/components/pokedex/entry-detail-content";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
 
 const LEARN_METHOD_LABELS = {
@@ -14,55 +20,36 @@ const LEARN_METHOD_LABELS = {
 
 const LEARN_METHOD_ORDER = ["level-up", "machine", "tutor", "egg"];
 
-// Visual e ícone para indicar rapidamente se o golpe é físico, especial ou de status
-const DAMAGE_CLASS_STYLES = {
-  physical: {
-    label: "Physical",
-    title: "Golpe Físico (usa Attack)",
-    badgeClass: "border-orange-300 bg-orange-100 text-orange-900",
-    icon: Swords,
-  },
-  special: {
-    label: "Special",
-    title: "Golpe Especial (usa Sp. Atk)",
-    badgeClass: "border-indigo-300 bg-indigo-100 text-indigo-900",
-    icon: Wand2,
-  },
-  status: {
-    label: "Status",
-    title: "Golpe de Status (efeito sem dano direto)",
-    badgeClass: "border-zinc-300 bg-zinc-100 text-zinc-700",
-    icon: CircleDot,
-  },
-};
+// Carrega sob demanda o corpo do move expandido no accordion exclusivo da página dedicada
+function InlineMoveDetailContent({ entry }) {
+  const { detail, isLoading, error, retry } = useEntryDetail("move", entry.slug);
 
-export function MoveCategoryBadge({ damageClass }) {
-  const style = damageClass ? DAMAGE_CLASS_STYLES[damageClass] : null;
-  if (!style) {
-    return <span className="text-zinc-400">—</span>;
+  if (error) {
+    return <EntryDetailErrorState error={error} onRetry={retry} compact />;
   }
 
-  const Icon = style.icon;
-  return (
-    <span
-      title={style.title}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${style.badgeClass}`}
-    >
-      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>{style.label}</span>
-    </span>
-  );
+  if (isLoading || !detail) {
+    return <EntryDetailSkeleton compact />;
+  }
+
+  return <MoveDetailBody detail={detail} entry={entry} compact />;
 }
 
-// Tabela pesquisável de golpes (em inglês) com ícones de tipagem, categoria e método de aprendizado
+// Tabela pesquisável de golpes (em inglês) com ícones de tipagem, categoria e método de aprendizado;
+// no modo "inline" expande no máximo 1 move por vez abaixo da linha selecionada
 export function PokemonMovesPanel({
   moves,
   emptyMessage = "Nenhum move registrado para este filtro.",
-  onSelectMove,
+  onSelectMove = null,
+  interactionMode = "modal",
   generationContext = null,
 }) {
+  const tableId = useId();
   const [search, setSearch] = useState("");
   const [selectedMethod, setSelectedMethod] = useState("all");
+  const [expandedMoveKey, setExpandedMoveKey] = useState(null);
+
+  const isInlineMode = interactionMode === "inline";
 
   // Remove golpes repetidos no mesmo método e ordena colocando primeiro os aprendidos por nível
   const uniqueMoves = useMemo(() => {
@@ -198,7 +185,9 @@ export function PokemonMovesPanel({
           Nenhum move encontrado para &ldquo;{search}&rdquo;.
         </div>
       ) : (
-        <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-xl border border-zinc-200 bg-white">
+        <div
+          className={`${isInlineMode ? "max-h-[34rem]" : "max-h-72"} overflow-x-auto overflow-y-auto rounded-xl border border-zinc-200 bg-white`}
+        >
           <table className="w-full min-w-[32rem] border-collapse text-left text-xs">
             <thead className="sticky top-0 z-10 bg-zinc-100 text-[11px] font-bold tracking-wide text-zinc-600 uppercase">
               <tr>
@@ -211,75 +200,116 @@ export function PokemonMovesPanel({
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {filteredMoves.map((move) => {
-                const handleOpenMove = () => {
-                  onSelectMove?.({
-                    kind: "move",
-                    slug: move.slug,
-                    name: move.name,
-                    learnMethod: move.learnMethod,
-                    levelLearnedAt: move.levelLearnedAt,
-                    generationContext,
-                    overrideType: generationContext ? move.type : null,
-                    overrideDamageClass: generationContext ? move.damageClass : null,
-                  });
+                const moveKey = `${move.slug}-${move.learnMethod}`;
+                const isExpanded = isInlineMode && expandedMoveKey === moveKey;
+                const detailRowId = `${tableId}-move-${moveKey}`;
+                const moveEntry = {
+                  kind: "move",
+                  slug: move.slug,
+                  name: move.name,
+                  learnMethod: move.learnMethod,
+                  levelLearnedAt: move.levelLearnedAt,
+                  generationContext,
+                  overrideType: generationContext ? move.type : null,
+                  overrideDamageClass: generationContext ? move.damageClass : null,
+                };
+
+                const isInteractive = isInlineMode || Boolean(onSelectMove);
+
+                const handleActivateMove = () => {
+                  if (isInlineMode) {
+                    setExpandedMoveKey((current) => (current === moveKey ? null : moveKey));
+                    return;
+                  }
+                  onSelectMove?.(moveEntry);
                 };
 
                 return (
-                  <tr
-                    key={`${move.slug}-${move.learnMethod}`}
-                    onClick={onSelectMove ? handleOpenMove : undefined}
-                    onMouseEnter={() => prefetchEntryDetail("move", move.slug)}
-                    className={
-                      onSelectMove
-                        ? "group cursor-pointer transition-colors hover:bg-red-50/50"
-                        : "hover:bg-zinc-50"
-                    }
-                  >
-                    <td className="px-3 py-2 font-semibold text-zinc-900">
-                      {onSelectMove ? (
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            handleOpenMove();
-                          }}
-                          onFocus={() => prefetchEntryDetail("move", move.slug)}
-                          aria-label={`Ver detalhes do move ${move.name}`}
-                          className="inline-flex items-center gap-1 text-left font-semibold text-zinc-900 transition-colors group-hover:text-[var(--pokedex-red)] focus-visible:text-[var(--pokedex-red)] focus-visible:underline focus-visible:outline-none"
-                        >
-                          <span>{move.name}</span>
-                          <ChevronRight
-                            className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--pokedex-red)]"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      ) : (
-                        move.name
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      {move.type ? (
-                        <PokemonTypeBadge type={move.type} showIcon />
-                      ) : (
-                        <span className="text-zinc-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <MoveCategoryBadge damageClass={move.damageClass} />
-                    </td>
-                    <td className="px-3 py-2">
-                      <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
-                        {LEARN_METHOD_LABELS[move.learnMethod] ?? move.learnMethod}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-zinc-600">
-                      {move.learnMethod === "level-up"
-                        ? move.levelLearnedAt > 0
-                          ? `Lv. ${move.levelLearnedAt}`
-                          : "Inicial"
-                        : "—"}
-                    </td>
-                  </tr>
+                  <Fragment key={moveKey}>
+                    <tr
+                      onClick={isInteractive ? handleActivateMove : undefined}
+                      onMouseEnter={() => prefetchEntryDetail("move", move.slug)}
+                      className={
+                        isExpanded
+                          ? "group cursor-pointer bg-red-50/70 transition-colors"
+                          : isInteractive
+                            ? "group cursor-pointer transition-colors hover:bg-red-50/50"
+                            : "hover:bg-zinc-50"
+                      }
+                    >
+                      <td className="px-3 py-2 font-semibold text-zinc-900">
+                        {isInteractive ? (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleActivateMove();
+                            }}
+                            onFocus={() => prefetchEntryDetail("move", move.slug)}
+                            aria-expanded={isInlineMode ? isExpanded : undefined}
+                            aria-controls={isInlineMode ? detailRowId : undefined}
+                            aria-label={
+                              isInlineMode
+                                ? isExpanded
+                                  ? `Recolher detalhes do move ${move.name}`
+                                  : `Expandir detalhes do move ${move.name}`
+                                : `Ver detalhes do move ${move.name}`
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1.5 text-left font-semibold text-zinc-900 transition-colors group-hover:text-[var(--pokedex-red)] focus-visible:text-[var(--pokedex-red)] focus-visible:underline focus-visible:outline-none"
+                          >
+                            <span>{move.name}</span>
+                            {isInlineMode ? (
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 ${
+                                  isExpanded
+                                    ? "rotate-180 text-[var(--pokedex-red)]"
+                                    : "group-hover:text-[var(--pokedex-red)]"
+                                }`}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <ChevronRight
+                                className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--pokedex-red)]"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        ) : (
+                          move.name
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        {move.type ? (
+                          <PokemonTypeBadge type={move.type} showIcon />
+                        ) : (
+                          <span className="text-zinc-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        <MoveCategoryBadge damageClass={move.damageClass} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                          {LEARN_METHOD_LABELS[move.learnMethod] ?? move.learnMethod}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono text-zinc-600">
+                        {move.learnMethod === "level-up"
+                          ? move.levelLearnedAt > 0
+                            ? `Lv. ${move.levelLearnedAt}`
+                            : "Inicial"
+                          : "—"}
+                      </td>
+                    </tr>
+
+                    {isExpanded ? (
+                      <tr id={detailRowId} className="bg-zinc-50/70">
+                        <td colSpan={5} className="border-t border-zinc-200/80 p-0">
+                          <InlineMoveDetailContent entry={moveEntry} />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>

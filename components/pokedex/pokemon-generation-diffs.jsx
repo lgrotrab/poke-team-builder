@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowRightLeft, Info, Layers } from "lucide-react";
 import { GENERATION_BY_ID } from "@/lib/generations";
 import { prefetchEntryDetail } from "@/lib/use-pokemon-details";
+import { AbilityAccordionList } from "@/components/pokedex/ability-accordion-list";
 import { PokemonMovesPanel } from "@/components/pokedex/pokemon-moves-panel";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
 
@@ -30,13 +31,16 @@ export function PokemonGenerationDiffs({
   currentTypes,
   currentAbilities,
   initialGeneration = null,
-  onSelectEntry,
+  interactionMode = "modal",
+  onGenerationChange = null,
+  onSelectEntry = null,
 }) {
   const defaultGen =
     (initialGeneration && diffs.some((entry) => entry.generation === initialGeneration)
       ? initialGeneration
       : diffs[diffs.length - 1]?.generation) ?? 9;
   const [selectedGen, setSelectedGen] = useState(defaultGen);
+  const isInlineMode = interactionMode === "inline";
 
   const activeDiff = useMemo(
     () =>
@@ -71,6 +75,11 @@ export function PokemonGenerationDiffs({
   const abilitiesDiffer =
     activeDiff.generation >= 3 && !areAbilitiesEqual(activeDiff.abilities, currentAbilities);
 
+  const handleSelectGeneration = (generation) => {
+    setSelectedGen(generation);
+    onGenerationChange?.(generation);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -100,13 +109,13 @@ export function PokemonGenerationDiffs({
               type="button"
               role="tab"
               aria-selected={isSelected}
-              onClick={() => setSelectedGen(diff.generation)}
+              onClick={() => handleSelectGeneration(diff.generation)}
               className={
                 isSelected
-                  ? "inline-flex items-center gap-1.5 rounded-lg bg-[var(--pokedex-red)] px-3 py-1.5 text-xs font-bold text-white shadow-xs"
+                  ? "inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--pokedex-red)] px-3 py-1.5 text-xs font-bold text-white shadow-xs"
                   : hasDiff
-                    ? "inline-flex items-center gap-1.5 rounded-lg border-2 border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-                    : "inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
+                    ? "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    : "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
               }
             >
               <span>Gen {genMeta?.romanNumeral ?? diff.generation}</span>
@@ -168,6 +177,12 @@ export function PokemonGenerationDiffs({
               </p>
             ) : activeDiff.abilities.length === 0 ? (
               <p className="text-xs text-zinc-500">Nenhuma ability registrada nesta geração.</p>
+            ) : isInlineMode ? (
+              <AbilityAccordionList
+                key={`gen-abilities-${activeDiff.generation}`}
+                abilities={activeDiff.abilities}
+                compact
+              />
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {activeDiff.abilities.map((ability) => (
@@ -222,6 +237,7 @@ export function PokemonGenerationDiffs({
           <PokemonMovesPanel
             key={activeDiff.generation}
             moves={activeDiff.moves}
+            interactionMode={interactionMode}
             onSelectMove={onSelectEntry}
             generationContext={activeDiff.generation}
             emptyMessage={`Nenhum move nativo catalogado na PokéAPI para a Geração ${activeMeta?.romanNumeral ?? activeDiff.generation}.`}

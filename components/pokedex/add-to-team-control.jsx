@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Lock, PlusCircle, Repeat } from "lucide-react";
 import { toTitleCaseSlug } from "@/lib/pokemon-mappers";
 import {
   assignPokemonToStoredTeam,
+  getEmptyStoredTeamSnapshot,
   getStoredTeamSnapshot,
   pickRecommendedSlotIndex,
+  subscribeStoredTeam,
 } from "@/lib/team-storage";
+
+const noopSubscribe = () => () => {};
 
 const SLOT_ROLE_LABELS = {
   water: "Water",
@@ -44,15 +48,16 @@ export function AddToTeamControl({
   onNavigateToTeamBuilder,
 }) {
   const isLiveTeamBuilder = Boolean(teamSlots && onAssignToTeamSlot);
-  const [storedSnapshot, setStoredSnapshot] = useState(() =>
-    isLiveTeamBuilder ? null : getStoredTeamSnapshot(),
+  // Usa useSyncExternalStore para manter o HTML do servidor igual à hidratação e sincronizar com o localStorage no cliente
+  const storedSnapshot = useSyncExternalStore(
+    isLiveTeamBuilder ? noopSubscribe : subscribeStoredTeam,
+    isLiveTeamBuilder ? getEmptyStoredTeamSnapshot : getStoredTeamSnapshot,
+    getEmptyStoredTeamSnapshot,
   );
   const [isChoosingSlot, setIsChoosingSlot] = useState(false);
   const [feedbackSlotIndex, setFeedbackSlotIndex] = useState(null);
 
-  const snapshot = isLiveTeamBuilder
-    ? buildSnapshotFromLiveSlots(teamSlots)
-    : (storedSnapshot ?? { hasFullTeam: false, slots: [] });
+  const snapshot = isLiveTeamBuilder ? buildSnapshotFromLiveSlots(teamSlots) : storedSnapshot;
 
   const existingSlot =
     snapshot.slots.find(
@@ -78,7 +83,6 @@ export function AddToTeamControl({
     }
 
     const result = assignPokemonToStoredTeam(detail, slotIndex);
-    setStoredSnapshot(result.snapshot);
     setFeedbackSlotIndex(result.slotIndex);
     setIsChoosingSlot(false);
   };

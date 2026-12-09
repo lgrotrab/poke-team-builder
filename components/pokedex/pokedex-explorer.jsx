@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import dynamic from "next/dynamic";
+import { Suspense, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, RefreshCw, SearchX } from "lucide-react";
+import { buildPokemonDetailHref } from "@/lib/pokemon-routes";
 import { usePokedexQuery } from "@/lib/use-pokedex-query";
 import { prefetchPokemonDetail } from "@/lib/use-pokemon-details";
 import { PokedexFilters } from "@/components/pokedex/pokedex-filters";
@@ -10,14 +11,19 @@ import { PokedexGridSkeleton } from "@/components/pokedex/pokedex-grid-skeleton"
 import { PokedexPagination } from "@/components/pokedex/pokedex-pagination";
 import { PokemonCard } from "@/components/pokedex/pokemon-card";
 
-// Carrega o modal de detalhes apenas quando o usuário clicar em algum Pokémon,
-// deixando a abertura inicial da Pokédex mais leve
-const PokemonDetailModal = dynamic(
-  () => import("@/components/pokedex/pokemon-detail-modal").then((mod) => mod.PokemonDetailModal),
-  { ssr: false },
-);
+// Isola a leitura de useSearchParams dentro de Suspense para preservar o HTML estático pré-renderizado da Home
+function PokedexUrlSync({ onSyncFromUrl }) {
+  const searchParams = useSearchParams();
+  const rawQueryString = searchParams.toString();
 
-// Tela principal da Pokédex: junta os filtros, a grade de cards, a paginação e o modal de detalhes
+  useEffect(() => {
+    onSyncFromUrl(rawQueryString);
+  }, [onSyncFromUrl, rawQueryString]);
+
+  return null;
+}
+
+// Tela principal da Pokédex: junta os filtros, a grade de cards com navegação por URL e a paginação
 export function PokedexExplorer({ initialData }) {
   const {
     data,
@@ -27,7 +33,9 @@ export function PokedexExplorer({ initialData }) {
     selectedType,
     selectedGeneration,
     onlyNewInGeneration,
+    currentHref,
     hasActiveFilters,
+    syncFromUrl,
     onSearchChange,
     onTypeChange,
     onGenerationChange,
@@ -38,27 +46,14 @@ export function PokedexExplorer({ initialData }) {
     prefetchPage,
   } = usePokedexQuery({ initialData, pageSize: 24 });
 
-  const [selectedSlug, setSelectedSlug] = useState(null);
-  const [selectedSummary, setSelectedSummary] = useState(null);
-
-  const handleSelectPokemon = useCallback((pokemon) => {
-    setSelectedSummary(pokemon);
-    setSelectedSlug(pokemon.slug);
-  }, []);
-
-  const handleSelectSlugInModal = useCallback((nextSlug) => {
-    setSelectedSlug(nextSlug);
-  }, []);
-
-  const handleCloseModal = useCallback(() => {
-    setSelectedSlug(null);
-    setSelectedSummary(null);
-  }, []);
-
   const items = data?.items ?? [];
 
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}>
+        <PokedexUrlSync onSyncFromUrl={syncFromUrl} />
+      </Suspense>
+
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
           Pokédex Nacional
@@ -136,9 +131,12 @@ export function PokedexExplorer({ initialData }) {
             <PokemonCard
               key={pokemon.slug}
               pokemon={pokemon}
+              href={buildPokemonDetailHref(pokemon.slug, {
+                generation: selectedGeneration,
+                from: currentHref,
+              })}
               eagerImage={index < 4}
               highPriorityImage={index === 0}
-              onSelect={handleSelectPokemon}
               onPrefetch={prefetchPokemonDetail}
             />
           ))}
@@ -154,16 +152,6 @@ export function PokedexExplorer({ initialData }) {
           isLoading={isLoading}
           onPageChange={onPageChange}
           onPrefetchPage={prefetchPage}
-        />
-      ) : null}
-
-      {selectedSlug ? (
-        <PokemonDetailModal
-          slug={selectedSlug}
-          initialSummary={selectedSummary}
-          initialGeneration={selectedGeneration}
-          onSelectSlug={handleSelectSlugInModal}
-          onClose={handleCloseModal}
         />
       ) : null}
     </div>

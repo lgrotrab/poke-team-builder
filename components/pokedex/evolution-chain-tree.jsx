@@ -1,12 +1,34 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { formatDexNumber } from "@/lib/pokemon-styles";
 
-// Desenha um estágio da família evolutiva e chama a si mesmo para mostrar as evoluções seguintes
-function EvolutionStageCard({ node, currentSpeciesSlug, onSelectSpecies }) {
+// Desenha um estágio da família evolutiva como Link (modo página) ou botão (modo modal)
+function EvolutionStageCard({ node, currentSpeciesSlug, mode, buildSpeciesHref, onSelectSpecies }) {
   const isCurrent = node.speciesSlug === currentSpeciesSlug;
+  const stageClass = isCurrent
+    ? "flex w-32 flex-col items-center rounded-xl border-2 border-[var(--pokedex-red)] bg-red-50/70 p-2.5 text-center shadow-xs transition-transform hover:scale-[1.02]"
+    : "flex w-32 flex-col items-center rounded-xl border border-zinc-200 bg-white p-2.5 text-center transition-all hover:border-[var(--pokedex-blue)] hover:bg-sky-50/40";
+
+  const stageBody = (
+    <>
+      <div className="relative flex h-16 w-16 items-center justify-center">
+        <Image
+          src={node.spriteUrl}
+          alt={node.displayName}
+          width={64}
+          height={64}
+          className="h-14 w-14 object-contain"
+        />
+      </div>
+      <span className="font-mono text-[10px] font-bold text-zinc-500">
+        {formatDexNumber(node.speciesId)}
+      </span>
+      <span className="w-full truncate text-xs font-bold text-zinc-900">{node.displayName}</span>
+    </>
+  );
 
   return (
     <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
@@ -19,30 +41,24 @@ function EvolutionStageCard({ node, currentSpeciesSlug, onSelectSpecies }) {
         </div>
       ) : null}
 
-      <button
-        type="button"
-        onClick={() => onSelectSpecies(node.speciesSlug)}
-        aria-current={isCurrent ? "true" : undefined}
-        className={
-          isCurrent
-            ? "flex w-32 flex-col items-center rounded-xl border-2 border-[var(--pokedex-red)] bg-red-50/70 p-2.5 text-center shadow-xs transition-transform hover:scale-[1.02]"
-            : "flex w-32 flex-col items-center rounded-xl border border-zinc-200 bg-white p-2.5 text-center transition-all hover:border-[var(--pokedex-blue)] hover:bg-sky-50/40"
-        }
-      >
-        <div className="relative flex h-16 w-16 items-center justify-center">
-          <Image
-            src={node.spriteUrl}
-            alt={node.displayName}
-            width={64}
-            height={64}
-            className="h-14 w-14 object-contain"
-          />
-        </div>
-        <span className="font-mono text-[10px] font-bold text-zinc-500">
-          {formatDexNumber(node.speciesId)}
-        </span>
-        <span className="w-full truncate text-xs font-bold text-zinc-900">{node.displayName}</span>
-      </button>
+      {mode === "page" && buildSpeciesHref ? (
+        <Link
+          href={buildSpeciesHref(node.speciesSlug)}
+          aria-current={isCurrent ? "page" : undefined}
+          className={stageClass}
+        >
+          {stageBody}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onSelectSpecies?.(node.speciesSlug)}
+          aria-current={isCurrent ? "true" : undefined}
+          className={stageClass}
+        >
+          {stageBody}
+        </button>
+      )}
 
       {node.evolvesTo.length > 0 ? (
         <div className="flex flex-col gap-3">
@@ -51,6 +67,8 @@ function EvolutionStageCard({ node, currentSpeciesSlug, onSelectSpecies }) {
               key={child.speciesSlug}
               node={child}
               currentSpeciesSlug={currentSpeciesSlug}
+              mode={mode}
+              buildSpeciesHref={buildSpeciesHref}
               onSelectSpecies={onSelectSpecies}
             />
           ))}
@@ -60,8 +78,14 @@ function EvolutionStageCard({ node, currentSpeciesSlug, onSelectSpecies }) {
   );
 }
 
-// Painel interativo com a linha evolutiva completa; clicar em qualquer estágio abre os detalhes dele
-export function EvolutionChainTree({ chain, currentSpeciesSlug, onSelectSpecies }) {
+// Painel interativo com a linha evolutiva completa; navega por URL na página dedicada ou troca no modal
+export function EvolutionChainTree({
+  chain,
+  currentSpeciesSlug,
+  mode = "modal",
+  buildSpeciesHref = null,
+  onSelectSpecies = null,
+}) {
   const hasEvolutions = chain.evolvesTo.length > 0;
 
   return (
@@ -73,7 +97,11 @@ export function EvolutionChainTree({ chain, currentSpeciesSlug, onSelectSpecies 
         {!hasEvolutions ? (
           <span className="text-xs font-medium text-zinc-500">Sem evoluções</span>
         ) : (
-          <span className="text-xs text-zinc-500">Clique em um estágio para inspecionar</span>
+          <span className="text-xs text-zinc-500">
+            {mode === "page"
+              ? "Clique em um estágio para abrir a página do Pokémon"
+              : "Clique em um estágio para inspecionar"}
+          </span>
         )}
       </div>
 
@@ -82,6 +110,8 @@ export function EvolutionChainTree({ chain, currentSpeciesSlug, onSelectSpecies 
           <EvolutionStageCard
             node={chain}
             currentSpeciesSlug={currentSpeciesSlug}
+            mode={mode}
+            buildSpeciesHref={buildSpeciesHref}
             onSelectSpecies={onSelectSpecies}
           />
         </div>
