@@ -56,6 +56,7 @@ function parseLockedSlots(value) {
       slug,
       recommendationSlugs,
       selectedIndex,
+      isManual: Boolean(item.isManual),
     });
   }
 

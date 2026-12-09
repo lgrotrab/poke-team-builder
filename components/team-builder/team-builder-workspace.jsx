@@ -9,9 +9,15 @@ import { TeamAnalysisPanel } from "@/components/team-builder/team-analysis-panel
 import { TeamBuilderControls } from "@/components/team-builder/team-builder-controls";
 import { TeamSlotCard } from "@/components/team-builder/team-slot-card";
 
-// Carrega o modal de detalhes sob demanda para manter a página do Team Builder leve
+// Carrega os modais sob demanda para manter a página do Team Builder leve
 const PokemonDetailModal = dynamic(
   () => import("@/components/pokedex/pokemon-detail-modal").then((mod) => mod.PokemonDetailModal),
+  { ssr: false },
+);
+
+const PokemonPickerModal = dynamic(
+  () =>
+    import("@/components/team-builder/pokemon-picker-modal").then((mod) => mod.PokemonPickerModal),
   { ssr: false },
 );
 
@@ -43,7 +49,7 @@ function TeamSlotsSkeleton() {
   );
 }
 
-// Tela completa do Team Builder reunindo controles, os 6 slots, análise ao vivo e modal de detalhes
+// Tela completa do Team Builder reunindo controles, os 6 slots, seletor manual, análise ao vivo e modal de detalhes
 export function TeamBuilderWorkspace() {
   const {
     options,
@@ -62,6 +68,8 @@ export function TeamBuilderWorkspace() {
     onFixedStarterChange,
     onGenerateTeam,
     onSelectRecommendation,
+    onAssignPokemonToSlot,
+    onDiscardManualSlot,
     onToggleLock,
     onUnlockAll,
     onResetAll,
@@ -69,6 +77,7 @@ export function TeamBuilderWorkspace() {
 
   const [inspectedSlug, setInspectedSlug] = useState(null);
   const [inspectedSummary, setInspectedSummary] = useState(null);
+  const [pickerSlotIndex, setPickerSlotIndex] = useState(null);
 
   const handleInspectPokemon = useCallback((pokemon) => {
     setInspectedSummary(pokemon);
@@ -80,6 +89,30 @@ export function TeamBuilderWorkspace() {
     setInspectedSummary(null);
   }, []);
 
+  const handleOpenPicker = useCallback((slotIndex) => {
+    setPickerSlotIndex(slotIndex);
+  }, []);
+
+  const handleClosePicker = useCallback(() => {
+    setPickerSlotIndex(null);
+  }, []);
+
+  const handlePickPokemon = useCallback(
+    (pokemon) => {
+      if (pickerSlotIndex === null) {
+        return;
+      }
+      onAssignPokemonToSlot(pickerSlotIndex, pokemon);
+      setPickerSlotIndex(null);
+    },
+    [onAssignPokemonToSlot, pickerSlotIndex],
+  );
+
+  const pickerSlot =
+    pickerSlotIndex !== null
+      ? (slots.find((slot) => slot.slotIndex === pickerSlotIndex) ?? null)
+      : null;
+
   return (
     <div className="space-y-6">
       <div>
@@ -87,8 +120,8 @@ export function TeamBuilderWorkspace() {
           Team Builder Estratégico
         </h1>
         <p className="mt-1 text-sm text-zinc-600">
-          Monte times equilibrados ou totalmente aleatórios de 6 Pokémon na forma final com análise
-          de fraquezas, BST e equilíbrio físico/especial em tempo real.
+          Monte times equilibrados ou totalmente aleatórios de 6 Pokémon na forma final com seleção
+          manual por slot e análise de fraquezas, BST e equilíbrio físico/especial em tempo real.
         </p>
       </div>
 
@@ -144,6 +177,8 @@ export function TeamBuilderWorkspace() {
               onToggleLock={onToggleLock}
               onInspectPokemon={handleInspectPokemon}
               onPrefetchPokemon={prefetchPokemonDetail}
+              onOpenPicker={handleOpenPicker}
+              onDiscardManual={onDiscardManualSlot}
             />
           ))}
         </section>
@@ -151,11 +186,24 @@ export function TeamBuilderWorkspace() {
 
       <TeamAnalysisPanel analysis={analysis} memberCount={activeMembers.length} />
 
+      {pickerSlot ? (
+        <PokemonPickerModal
+          key={`picker-${pickerSlot.slotIndex}-${options.generation}-${options.onlyNewInGeneration}-${options.includeSpecial}`}
+          slot={pickerSlot}
+          slots={slots}
+          options={options}
+          onPickPokemon={handlePickPokemon}
+          onClose={handleClosePicker}
+        />
+      ) : null}
+
       {inspectedSlug ? (
         <PokemonDetailModal
           slug={inspectedSlug}
           initialSummary={inspectedSummary}
           initialGeneration={options.generation}
+          teamSlots={slots}
+          onAssignToTeamSlot={onAssignPokemonToSlot}
           onSelectSlug={setInspectedSlug}
           onClose={handleCloseModal}
         />

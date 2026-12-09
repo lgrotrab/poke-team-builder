@@ -19,6 +19,7 @@ import {
 import { GENERATION_BY_ID } from "@/lib/generations";
 import { POKEMON_TYPE_STYLES, REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
 import { prefetchEntryDetail, usePokemonDetail } from "@/lib/use-pokemon-details";
+import { AddToTeamControl } from "@/components/pokedex/add-to-team-control";
 import { EntryDetailOverlay } from "@/components/pokedex/entry-detail-overlay";
 import { EvolutionChainTree } from "@/components/pokedex/evolution-chain-tree";
 import { PokemonEncountersPanel } from "@/components/pokedex/pokemon-encounters-panel";
@@ -62,6 +63,9 @@ function PokemonDetailContent({
   detail,
   isUpdating,
   initialGeneration,
+  teamSlots,
+  onAssignToTeamSlot,
+  onNavigateToTeamBuilder,
   onSelectSlug,
   onSelectEntry,
 }) {
@@ -85,6 +89,14 @@ function PokemonDetailContent({
     <div
       className={`space-y-5 p-5 transition-opacity duration-200 sm:p-6 ${isUpdating ? "opacity-60" : "opacity-100"}`}
     >
+      {/* Permite enviar o Pokémon diretamente para o Team Builder ou trocar seu slot */}
+      <AddToTeamControl
+        detail={detail}
+        teamSlots={teamSlots}
+        onAssignToTeamSlot={onAssignToTeamSlot}
+        onNavigateToTeamBuilder={onNavigateToTeamBuilder}
+      />
+
       {/* Seletor de formas regionais quando a espécie possui variantes de Alola, Galar, Hisui ou Paldea */}
       {detail.regionalForms.length > 1 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5">
@@ -350,6 +362,8 @@ export function PokemonDetailModal({
   slug,
   initialSummary,
   initialGeneration = null,
+  teamSlots = null,
+  onAssignToTeamSlot = null,
   onSelectSlug,
   onClose,
 }) {
@@ -467,6 +481,9 @@ export function PokemonDetailModal({
               detail={detail}
               isUpdating={isLoading}
               initialGeneration={initialGeneration}
+              teamSlots={teamSlots}
+              onAssignToTeamSlot={onAssignToTeamSlot}
+              onNavigateToTeamBuilder={onClose}
               onSelectSlug={handleSelectSlug}
               onSelectEntry={setInspectedEntry}
             />

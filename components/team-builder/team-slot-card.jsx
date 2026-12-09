@@ -2,7 +2,7 @@
 
 import { memo, useState } from "react";
 import Image from "next/image";
-import { Eye, Lock, ShieldCheck, Swords, Unlock, Wand2 } from "lucide-react";
+import { Eye, Lock, RotateCcw, Search, ShieldCheck, Swords, Unlock, Wand2 } from "lucide-react";
 import { REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
 import { getAttackerProfile } from "@/lib/type-chart";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
@@ -13,6 +13,11 @@ const ROLE_CONFIG = {
   grass: { label: "Núcleo Grass", headerClass: "bg-emerald-600 text-white" },
   coverage: { label: "Cobertura", headerClass: "bg-zinc-900 text-white" },
   random: { label: "Aleatório", headerClass: "bg-purple-700 text-white" },
+};
+
+const MANUAL_ROLE_CONFIG = {
+  label: "Seleção manual",
+  headerClass: "bg-indigo-700 text-white",
 };
 
 const ATTACKER_BADGE = {
@@ -33,18 +38,22 @@ const ATTACKER_BADGE = {
   },
 };
 
-// Card de um dos 6 slots do time: mostra o Pokémon ativo, botão de travar e 3 opções clicáveis
+// Card de um dos 6 slots do time: mostra o Pokémon ativo, botão de travar e sugestões ou descarte da seleção manual
 export const TeamSlotCard = memo(function TeamSlotCard({
   slot,
   onSelectRecommendation,
   onToggleLock,
   onInspectPokemon,
   onPrefetchPokemon,
+  onOpenPicker,
+  onDiscardManual,
 }) {
   const [failedSlugs, setFailedSlugs] = useState(() => new Set());
 
   const activePokemon = slot.recommendations[slot.selectedIndex] ?? null;
-  const roleMeta = ROLE_CONFIG[slot.role] ?? ROLE_CONFIG.coverage;
+  const isManual = Boolean(slot.isManual);
+  const originalRoleMeta = ROLE_CONFIG[slot.role] ?? ROLE_CONFIG.coverage;
+  const roleMeta = isManual ? MANUAL_ROLE_CONFIG : originalRoleMeta;
   const roleTitle = `Slot ${slot.slotIndex + 1} • ${roleMeta.label}`;
 
   const markSlugFailed = (slug) => {
@@ -64,8 +73,18 @@ export const TeamSlotCard = memo(function TeamSlotCard({
         <div className={`px-3.5 py-2 text-xs font-extrabold uppercase ${roleMeta.headerClass}`}>
           {roleTitle}
         </div>
-        <div className="flex flex-1 items-center justify-center p-8 text-center text-xs text-zinc-500">
-          Nenhum Pokémon elegível disponível com os filtros atuais.
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-xs text-zinc-500">
+          <span>Nenhum Pokémon elegível disponível com os filtros atuais.</span>
+          {onOpenPicker ? (
+            <button
+              type="button"
+              onClick={() => onOpenPicker(slot.slotIndex)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50 hover:text-[var(--pokedex-blue)]"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Escolher manualmente</span>
+            </button>
+          ) : null}
         </div>
       </article>
     );
@@ -206,64 +225,92 @@ export const TeamSlotCard = memo(function TeamSlotCard({
           </div>
         </button>
 
-        {/* Três opções clicáveis: clicar em outra troca o slot; clicar na já selecionada abre os detalhes */}
-        <div className="mt-auto space-y-1.5 border-t border-zinc-100 pt-3">
-          <span className="block text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
-            Recomendações ({slot.recommendations.length}) — clique para alternar ou ver detalhes
-          </span>
-
-          <div className="grid grid-cols-3 gap-1.5">
-            {slot.recommendations.map((rec, recIndex) => {
-              const isSelected = recIndex === slot.selectedIndex;
-              const recImageSrc =
-                failedSlugs.has(rec.slug) && rec.fallbackSpriteUrl
-                  ? rec.fallbackSpriteUrl
-                  : rec.spriteUrl;
-
-              return (
-                <button
-                  key={rec.slug}
-                  type="button"
-                  onClick={() => {
-                    if (isSelected) {
-                      onInspectPokemon(rec);
-                      return;
-                    }
-                    onSelectRecommendation(slot.slotIndex, recIndex);
-                  }}
-                  onMouseEnter={() => onPrefetchPokemon?.(rec.slug)}
-                  onFocus={() => onPrefetchPokemon?.(rec.slug)}
-                  aria-pressed={isSelected}
-                  aria-label={
-                    isSelected
-                      ? `Ver detalhes completos de ${rec.displayName}`
-                      : `Selecionar ${rec.displayName} para o slot ${slot.slotIndex + 1}`
-                  }
-                  className={
-                    isSelected
-                      ? "flex cursor-pointer flex-col items-center rounded-xl border-2 border-[var(--pokedex-red)] bg-red-50/80 p-1.5 text-center shadow-2xs transition-all hover:bg-red-100/70"
-                      : "flex cursor-pointer flex-col items-center rounded-xl border border-zinc-200 bg-white p-1.5 text-center transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50/50"
-                  }
-                >
-                  <Image
-                    src={recImageSrc}
-                    alt={rec.displayName}
-                    width={40}
-                    height={40}
-                    className="h-10 w-10 object-contain"
-                    onError={() => markSlugFailed(rec.slug)}
-                  />
-                  <span className="mt-0.5 w-full truncate text-[10px] font-bold text-zinc-900">
-                    {rec.displayName}
-                  </span>
-                  <span className="font-mono text-[9px] font-semibold text-zinc-500">
-                    BST {rec.bst}
-                  </span>
-                </button>
-              );
-            })}
+        {/* Em seleção manual, oculta as sugestões e exibe apenas o botão para voltar ao modelo anterior */}
+        {isManual ? (
+          <div className="mt-auto border-t border-zinc-100 pt-3">
+            <button
+              type="button"
+              onClick={() => onDiscardManual?.(slot.slotIndex)}
+              aria-label={`Descartar seleção manual do slot ${slot.slotIndex + 1} e voltar para ${originalRoleMeta.label}`}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2.5 text-xs font-bold text-zinc-700 transition-colors hover:border-[var(--pokedex-red)] hover:bg-red-50 hover:text-[var(--pokedex-red)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Descartar seleção manual</span>
+            </button>
           </div>
-        </div>
+        ) : (
+          <div className="mt-auto space-y-2 border-t border-zinc-100 pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
+                Recomendações ({slot.recommendations.length})
+              </span>
+
+              {onOpenPicker ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenPicker(slot.slotIndex)}
+                  aria-label={`Escolher manualmente outro Pokémon para o slot ${slot.slotIndex + 1}`}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-bold text-zinc-700 transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50 hover:text-[var(--pokedex-blue)]"
+                >
+                  <Search className="h-3 w-3" aria-hidden="true" />
+                  <span>Escolher outro</span>
+                </button>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {slot.recommendations.map((rec, recIndex) => {
+                const isSelected = recIndex === slot.selectedIndex;
+                const recImageSrc =
+                  failedSlugs.has(rec.slug) && rec.fallbackSpriteUrl
+                    ? rec.fallbackSpriteUrl
+                    : rec.spriteUrl;
+
+                return (
+                  <button
+                    key={rec.slug}
+                    type="button"
+                    onClick={() => {
+                      if (isSelected) {
+                        onInspectPokemon(rec);
+                        return;
+                      }
+                      onSelectRecommendation(slot.slotIndex, recIndex);
+                    }}
+                    onMouseEnter={() => onPrefetchPokemon?.(rec.slug)}
+                    onFocus={() => onPrefetchPokemon?.(rec.slug)}
+                    aria-pressed={isSelected}
+                    aria-label={
+                      isSelected
+                        ? `Ver detalhes completos de ${rec.displayName}`
+                        : `Selecionar ${rec.displayName} para o slot ${slot.slotIndex + 1}`
+                    }
+                    className={
+                      isSelected
+                        ? "flex cursor-pointer flex-col items-center rounded-xl border-2 border-[var(--pokedex-red)] bg-red-50/80 p-1.5 text-center shadow-2xs transition-all hover:bg-red-100/70"
+                        : "flex cursor-pointer flex-col items-center rounded-xl border border-zinc-200 bg-white p-1.5 text-center transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50/50"
+                    }
+                  >
+                    <Image
+                      src={recImageSrc}
+                      alt={rec.displayName}
+                      width={40}
+                      height={40}
+                      className="h-10 w-10 object-contain"
+                      onError={() => markSlugFailed(rec.slug)}
+                    />
+                    <span className="mt-0.5 w-full truncate text-[10px] font-bold text-zinc-900">
+                      {rec.displayName}
+                    </span>
+                    <span className="font-mono text-[9px] font-semibold text-zinc-500">
+                      BST {rec.bst}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </article>
   );
