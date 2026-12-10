@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   Flame,
@@ -23,6 +22,7 @@ import { EvolutionChainTree } from "@/components/pokedex/evolution-chain-tree";
 import { PokemonEncountersPanel } from "@/components/pokedex/pokemon-encounters-panel";
 import { PokemonGenerationDiffs } from "@/components/pokedex/pokemon-generation-diffs";
 import { PokemonMovesPanel } from "@/components/pokedex/pokemon-moves-panel";
+import { PokemonSprite } from "@/components/pokemon-sprite";
 import { PokemonStatBars } from "@/components/pokemon-stat-bars";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
 
@@ -50,18 +50,12 @@ export function PokemonDetailContent({
   onGenerationChange = null,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [failedPrimarySlug, setFailedPrimarySlug] = useState(null);
 
   const isPageMode = mode === "page";
   const primaryType = detail.types[0] ?? "normal";
   const accentHex = POKEMON_TYPE_STYLES[primaryType].accentHex;
   const regionalBadge = detail.regionalForm ? REGIONAL_BADGE_STYLES[detail.regionalForm] : null;
   const generationMeta = GENERATION_BY_ID.get(detail.introducedGeneration);
-
-  const imageSrc =
-    failedPrimarySlug === detail.slug && detail.fallbackSpriteUrl
-      ? detail.fallbackSpriteUrl
-      : detail.spriteUrl;
 
   const heightMeters = (detail.heightDecimeters / 10).toFixed(1).replace(".", ",");
   const weightKg = (detail.weightHectograms / 10).toFixed(1).replace(".", ",");
@@ -150,18 +144,14 @@ export function PokemonDetailContent({
               style={{ backgroundColor: accentHex }}
               aria-hidden="true"
             />
-            <Image
-              src={imageSrc}
+            <PokemonSprite
+              src={detail.spriteUrl}
+              fallbackSrc={detail.fallbackSpriteUrl}
               alt={detail.displayName}
               width={160}
               height={160}
               priority={isPageMode}
               className="relative h-36 w-36 object-contain drop-shadow-md"
-              onError={() => {
-                if (failedPrimarySlug !== detail.slug && detail.fallbackSpriteUrl) {
-                  setFailedPrimarySlug(detail.slug);
-                }
-              }}
             />
           </div>
 

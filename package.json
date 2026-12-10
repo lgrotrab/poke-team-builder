@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,6 +14,7 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "sync:pokeapi": "node scripts/sync-pokeapi.mjs",
     "test": "next build && vitest run",
     "prepare": "husky"
   },
@@ -29,6 +33,7 @@
     "lint-staged": "^17.6.3",
     "prettier": "^3.5.3",
     "prettier-plugin-tailwindcss": "^0.6.11",
+    "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
     "vitest": "^5.1.2"
   },
