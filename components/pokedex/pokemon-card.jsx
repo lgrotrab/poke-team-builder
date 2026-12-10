@@ -1,10 +1,10 @@
 "use client";
 
-import { memo, useState } from "react";
-import Image from "next/image";
+import { memo } from "react";
 import Link from "next/link";
 import { GENERATION_BY_ID } from "@/lib/generations";
 import { POKEMON_TYPE_STYLES, REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
+import { PokemonSprite } from "@/components/pokemon-sprite";
 import { PokemonStatBars } from "@/components/pokemon-stat-bars";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
 
@@ -16,18 +16,10 @@ export const PokemonCard = memo(function PokemonCard({
   highPriorityImage = false,
   onPrefetch,
 }) {
-  // Se a arte oficial falhar ao carregar, troca automaticamente para o sprite clássico
-  const [failedPrimarySlug, setFailedPrimarySlug] = useState(null);
-
   const primaryType = pokemon.types[0] ?? "normal";
   const accentHex = POKEMON_TYPE_STYLES[primaryType].accentHex;
   const generationMeta = GENERATION_BY_ID.get(pokemon.introducedGeneration);
   const regionalBadge = pokemon.regionalForm ? REGIONAL_BADGE_STYLES[pokemon.regionalForm] : null;
-
-  const imageSrc =
-    failedPrimarySlug === pokemon.slug && pokemon.fallbackSpriteUrl
-      ? pokemon.fallbackSpriteUrl
-      : pokemon.spriteUrl;
 
   return (
     <article className="pokemon-card-item group relative flex flex-col overflow-hidden rounded-2xl border-2 border-zinc-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--pokedex-red)] hover:shadow-md">
@@ -60,8 +52,9 @@ export const PokemonCard = memo(function PokemonCard({
         </div>
 
         <div className="relative my-3 flex h-36 items-center justify-center rounded-xl border border-zinc-100 bg-gradient-to-b from-zinc-50 to-zinc-100/80 p-3">
-          <Image
-            src={imageSrc}
+          <PokemonSprite
+            src={pokemon.spriteUrl}
+            fallbackSrc={pokemon.fallbackSpriteUrl}
             alt={pokemon.displayName}
             width={112}
             height={112}
@@ -69,11 +62,6 @@ export const PokemonCard = memo(function PokemonCard({
             fetchPriority={highPriorityImage ? "high" : undefined}
             sizes="112px"
             className="h-28 w-28 object-contain drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-            onError={() => {
-              if (failedPrimarySlug !== pokemon.slug && pokemon.fallbackSpriteUrl) {
-                setFailedPrimarySlug(pokemon.slug);
-              }
-            }}
           />
         </div>
 

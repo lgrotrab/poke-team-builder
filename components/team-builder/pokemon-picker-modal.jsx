@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import {
   AlertTriangle,
   Check,
@@ -19,6 +18,7 @@ import { GENERATION_BY_ID } from "@/lib/generations";
 import { LruCache } from "@/lib/lru-cache";
 import { POKEMON_TYPE_STYLES, REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
 import { POKEMON_TYPES, getAttackerProfile } from "@/lib/type-chart";
+import { PokemonSprite } from "@/components/pokemon-sprite";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
 
 const PICKER_PAGE_SIZE = 18;
@@ -110,7 +110,6 @@ export function PokemonPickerModal({ slot, slots, options, onPickPokemon, onClos
   const [selectedType, setSelectedType] = useState(initialType);
   const [page, setPage] = useState(1);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [failedSlugs, setFailedSlugs] = useState(() => new Set());
   const [fetchState, setFetchState] = useState({
     resolvedKey: null,
     data: null,
@@ -233,17 +232,6 @@ export function PokemonPickerModal({ slot, slots, options, onPickPokemon, onClos
   const genMeta = GENERATION_BY_ID.get(options.generation);
   const roleLabel = ROLE_LABELS[slot.role] ?? "Cobertura";
   const items = data?.items ?? [];
-
-  const handleMarkImageFailed = useCallback((slug) => {
-    setFailedSlugs((prev) => {
-      if (prev.has(slug)) {
-        return prev;
-      }
-      const next = new Set(prev);
-      next.add(slug);
-      return next;
-    });
-  }, []);
 
   const handleTypeSelect = useCallback((nextType) => {
     setSelectedType((current) => (current === nextType ? null : nextType));
@@ -450,10 +438,6 @@ export function PokemonPickerModal({ slot, slots, options, onPickPokemon, onClos
                 const regionalBadge = pokemon.regionalForm
                   ? REGIONAL_BADGE_STYLES[pokemon.regionalForm]
                   : null;
-                const imageSrc =
-                  failedSlugs.has(pokemon.slug) && pokemon.fallbackSpriteUrl
-                    ? pokemon.fallbackSpriteUrl
-                    : pokemon.spriteUrl;
 
                 return (
                   <button
@@ -476,13 +460,13 @@ export function PokemonPickerModal({ slot, slots, options, onPickPokemon, onClos
                     }
                   >
                     <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-zinc-50">
-                      <Image
-                        src={imageSrc}
+                      <PokemonSprite
+                        src={pokemon.spriteUrl}
+                        fallbackSrc={pokemon.fallbackSpriteUrl}
                         alt={pokemon.displayName}
                         width={56}
                         height={56}
                         className="h-14 w-14 object-contain"
-                        onError={() => handleMarkImageFailed(pokemon.slug)}
                       />
                     </div>
 

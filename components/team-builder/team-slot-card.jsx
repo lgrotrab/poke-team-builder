@@ -1,7 +1,6 @@
 "use client";
 
-import { memo, useState } from "react";
-import Image from "next/image";
+import { memo } from "react";
 import Link from "next/link";
 import {
   ExternalLink,
@@ -17,6 +16,7 @@ import {
 import { buildPokemonDetailHref } from "@/lib/pokemon-routes";
 import { REGIONAL_BADGE_STYLES, formatDexNumber } from "@/lib/pokemon-styles";
 import { getAttackerProfile } from "@/lib/type-chart";
+import { PokemonSprite } from "@/components/pokemon-sprite";
 import { PokemonTypeBadge } from "@/components/pokemon-type-badge";
 
 const ROLE_CONFIG = {
@@ -61,24 +61,11 @@ export const TeamSlotCard = memo(function TeamSlotCard({
   onOpenPicker,
   onDiscardManual,
 }) {
-  const [failedSlugs, setFailedSlugs] = useState(() => new Set());
-
   const activePokemon = slot.recommendations[slot.selectedIndex] ?? null;
   const isManual = Boolean(slot.isManual);
   const originalRoleMeta = ROLE_CONFIG[slot.role] ?? ROLE_CONFIG.coverage;
   const roleMeta = isManual ? MANUAL_ROLE_CONFIG : originalRoleMeta;
   const roleTitle = `Slot ${slot.slotIndex + 1} • ${roleMeta.label}`;
-
-  const markSlugFailed = (slug) => {
-    setFailedSlugs((prev) => {
-      if (prev.has(slug)) {
-        return prev;
-      }
-      const next = new Set(prev);
-      next.add(slug);
-      return next;
-    });
-  };
 
   if (!activePokemon) {
     return (
@@ -109,11 +96,6 @@ export const TeamSlotCard = memo(function TeamSlotCard({
   const regionalBadge = activePokemon.regionalForm
     ? REGIONAL_BADGE_STYLES[activePokemon.regionalForm]
     : null;
-
-  const activeImageSrc =
-    failedSlugs.has(activePokemon.slug) && activePokemon.fallbackSpriteUrl
-      ? activePokemon.fallbackSpriteUrl
-      : activePokemon.spriteUrl;
 
   const fullPageHref = buildPokemonDetailHref(activePokemon.slug, {
     generation,
@@ -227,13 +209,13 @@ export const TeamSlotCard = memo(function TeamSlotCard({
         >
           <div className="my-3 flex items-center gap-3 rounded-xl border border-zinc-100 bg-zinc-50 p-3 transition-colors group-hover:border-red-200 group-hover:bg-red-50/40">
             <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
-              <Image
-                src={activeImageSrc}
+              <PokemonSprite
+                src={activePokemon.spriteUrl}
+                fallbackSrc={activePokemon.fallbackSpriteUrl}
                 alt={activePokemon.displayName}
                 width={80}
                 height={80}
                 className="h-20 w-20 object-contain drop-shadow-xs transition-transform group-hover:scale-105"
-                onError={() => markSlugFailed(activePokemon.slug)}
               />
             </div>
 
@@ -307,10 +289,6 @@ export const TeamSlotCard = memo(function TeamSlotCard({
             <div className="grid grid-cols-3 gap-1.5">
               {slot.recommendations.map((rec, recIndex) => {
                 const isSelected = recIndex === slot.selectedIndex;
-                const recImageSrc =
-                  failedSlugs.has(rec.slug) && rec.fallbackSpriteUrl
-                    ? rec.fallbackSpriteUrl
-                    : rec.spriteUrl;
 
                 return (
                   <button
@@ -337,13 +315,13 @@ export const TeamSlotCard = memo(function TeamSlotCard({
                         : "flex cursor-pointer flex-col items-center rounded-xl border border-zinc-200 bg-white p-1.5 text-center transition-colors hover:border-[var(--pokedex-blue)] hover:bg-sky-50/50"
                     }
                   >
-                    <Image
-                      src={recImageSrc}
+                    <PokemonSprite
+                      src={rec.spriteUrl}
+                      fallbackSrc={rec.fallbackSpriteUrl}
                       alt={rec.displayName}
                       width={40}
                       height={40}
                       className="h-10 w-10 object-contain"
-                      onError={() => markSlugFailed(rec.slug)}
                     />
                     <span className="mt-0.5 w-full truncate text-[10px] font-bold text-zinc-900">
                       {rec.displayName}

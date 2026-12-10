@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { formatDexNumber } from "@/lib/pokemon-styles";
+import { PokemonSprite } from "@/components/pokemon-sprite";
 
 // Desenha um estágio da família evolutiva como Link (modo página) ou botão (modo modal)
 function EvolutionStageCard({ node, currentSpeciesSlug, mode, buildSpeciesHref, onSelectSpecies }) {
@@ -15,8 +15,9 @@ function EvolutionStageCard({ node, currentSpeciesSlug, mode, buildSpeciesHref, 
   const stageBody = (
     <>
       <div className="relative flex h-16 w-16 items-center justify-center">
-        <Image
+        <PokemonSprite
           src={node.spriteUrl}
+          fallbackSrc={node.fallbackSpriteUrl ?? null}
           alt={node.displayName}
           width={64}
           height={64}

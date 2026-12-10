@@ -6,7 +6,7 @@ import eslintConfigPrettier from "eslint-config-prettier/flat";
 const eslintConfig = defineConfig([
   ...nextVitals,
   eslintConfigPrettier,
-  globalIgnores([".next/**", "out/**", "build/**", ".agents/**"]),
+  globalIgnores([".next/**", "out/**", "build/**", ".agents/**", "data/**"]),
 ]);
 
 export default eslintConfig;
