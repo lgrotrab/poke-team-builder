@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   tests:
-    name: Build e Vitest
+    name: Build e Vitest (Unit + E2E)
     runs-on: ubuntu-latest
 
     steps:
@@ -33,3 +33,26 @@ jobs:
 
       - name: Executar build e testes (Vitest)
         run: npm test
+
+  ui-tests:
+    name: Playwright (Jornadas de UI)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js (22.x)
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.x"
+          cache: "npm"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar navegador Chromium (Playwright)
+        run: npx playwright install --with-deps chromium
+
+      - name: Executar build e jornadas críticas de UI
+        run: npm run test:ui

@@ -10,7 +10,7 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 - **Estilização:** Tailwind CSS
 - **Ícones:** `lucide-react`
 - **Fonte de dados:** PokéAPI v2 (`https://pokeapi.co/api/v2`)
-- **Qualidade e Testes:** ESLint (flat config), Prettier (`eslint-config-prettier` + `prettier-plugin-tailwindcss`) e Vitest
+- **Qualidade e Testes:** ESLint (flat config), Prettier (`eslint-config-prettier` + `prettier-plugin-tailwindcss`), Vitest e Playwright
 
 ## Arquitetura de Pastas
 
@@ -18,7 +18,7 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 app/          # Rotas Next.js App Router, layout raiz (cabeçalho/rodapé), estilos globais e rotas de API
 components/   # Componentes de UI compartilhados na raiz e agrupados em pokedex/ e team-builder/
 lib/          # Regras puras, acesso ao banco local SQLite (com cache) e hooks de cliente
-tests/        # Testes automatizados (Vitest), incluindo testes E2E dos endpoints da API com o banco real
+tests/        # Testes automatizados: unit/ (TDD rápido), *.test.js (E2E da API com SQLite real) e ui/ (Playwright)
 ```
 
 ## Convenções de Idioma e Domínio
@@ -36,8 +36,10 @@ tests/        # Testes automatizados (Vitest), incluindo testes E2E dos endpoint
   - **Pacote leve:** Evitar arquivos `index.js` que re-exportam tudo; importar diretamente do arquivo de origem e carregar componentes pesados (como modais) sob demanda com `next/dynamic`.
   - **Cache em camadas:** Reaproveitar respostas no servidor (`use cache` + `React.cache()`) e na memória com tempo de validade, evitando pedidos repetidos à PokéAPI.
   - **Renderização eficiente:** Calcular valores derivados direto na renderização (evitar `useEffect` para isso), usar ternários em renderização condicional e salvar apenas dados essenciais e versionados no `localStorage`.
+- **Fluxo TDD (Test-Driven Development):** Novas regras de negócio e correções devem priorizar funções puras em `lib/` dirigidas por testes unitários em `tests/unit/`, usando `npm run test:watch` (ciclo rápido sem build/servidor) e `npm run test:unit` (executado também no `pre-commit` do Husky).
 - **Testes E2E obrigatórios para endpoints da API:** Todo endpoint criado em `app/api/**/route.js` deve ter seu teste E2E correspondente em `tests/api-e2e.test.js` executando contra o servidor da aplicação e o banco de dados real (`data/pokeapi.sqlite`), sem mocks.
-- **Qualidade obrigatória:** Todo código deve passar em `npm test` e `npm run build` antes de concluir qualquer alteração. Lint e formatação ficam sob responsabilidade do Husky + `lint-staged` no `git commit` (não rodar `npm run lint` nem `npm run format:check` automaticamente, apenas se solicitado).
+- **Jornadas críticas de UI (Playwright):** Os fluxos principais do navegador ficam em `tests/ui/` e são validados em Chromium desktop com `npm run test:ui` (e em job separado no CI).
+- **Qualidade obrigatória:** Todo código deve passar em `npm test` (build + unitários + E2E) e `npm run build` antes de concluir qualquer alteração. Lint, formatação e `npm run test:unit` ficam sob responsabilidade do Husky + `lint-staged` no `git commit` (não rodar `npm run lint` nem `npm run format:check` automaticamente, apenas se solicitado).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
