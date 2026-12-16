@@ -7,11 +7,19 @@ import vitest from "@vitest/eslint-plugin";
 const eslintConfig = defineConfig([
   ...nextVitals,
   {
-    files: ["**/*.{test,spec}.{js,jsx,mjs,cjs}"],
+    files: ["tests/*.test.js", "tests/unit/**/*.test.js"],
     ...vitest.configs.recommended,
   },
   eslintConfigPrettier,
-  globalIgnores([".next/**", "out/**", "build/**", ".agents/**", "data/**"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    ".agents/**",
+    "data/**",
+    "playwright-report/**",
+    "test-results/**",
+  ]),
 ]);
 
 export default eslintConfig;

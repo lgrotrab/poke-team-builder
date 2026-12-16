@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // Configuração oficial do Vitest com atalho "@" para a raiz do projeto
-// e ciclo de vida automático do servidor Next.js durante os testes
+// e separação entre testes unitários rápidos (TDD) e testes E2E com servidor Next.js
 export default defineConfig({
   resolve: {
     alias: {
@@ -10,7 +10,24 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "node",
-    globalSetup: ["./tests/global-setup.js"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          environment: "node",
+          include: ["tests/unit/**/*.test.js"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "e2e",
+          environment: "node",
+          include: ["tests/*.test.js"],
+          globalSetup: ["./tests/global-setup.js"],
+        },
+      },
+    ],
   },
 });

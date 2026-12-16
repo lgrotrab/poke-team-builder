@@ -16,6 +16,10 @@
     "format:check": "prettier --check .",
     "sync:pokeapi": "node scripts/sync-pokeapi.mjs",
     "test": "next build && vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:watch": "vitest --project unit",
+    "test:e2e": "next build && vitest run --project e2e",
+    "test:ui": "next build && playwright test",
     "prepare": "husky"
   },
   "dependencies": {
@@ -25,6 +29,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@vitest/eslint-plugin": "^1.6.28",
     "eslint": "^9",
