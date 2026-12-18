@@ -28,10 +28,10 @@ describe("rotas HTTP da aplicação", () => {
     expect(response.status).toBe(404);
   }, 15_000);
 
-  it("retorna status 200 para uma página válida de Pokémon (/pokemon/sparkit)", async () => {
-    const response = await fetch(`${baseUrl}/pokemon/sparkit`);
+  it("retorna status 200 para uma página válida de Pokémon (/pokemon/pikachu)", async () => {
+    const response = await fetch(`${baseUrl}/pokemon/pikachu`);
     expect(response.status).toBe(200);
     const html = await response.text();
-    expect(html).toContain("Sparkit");
+    expect(html).toContain("Pikachu");
   }, 20_000);
 });

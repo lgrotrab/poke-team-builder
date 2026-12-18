@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, inject, it } from "vitest";
-import { closeLocalPokeApiDb, getLocalDatabaseInfo } from "@/lib/pokeapi-db";
+import { MAX_HTTP_PAGE_LIMIT, closeLocalPokeApiDb, getLocalDatabaseInfo } from "@/lib/pokeapi-db";
 
 const baseUrl = inject("baseUrl");
 
@@ -86,7 +86,7 @@ describe("E2E GET /api/data", () => {
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
 
     const data = await response.json();
-    expect(Object.keys(data)).toHaveLength(14);
+    expect(Object.keys(data)).toHaveLength(51);
     expect(data.pokemon).toBe("/api/data/pokemon/");
     expect(data.move).toBe("/api/data/move/");
     expect(data.ability).toBe("/api/data/ability/");
@@ -97,10 +97,10 @@ describe("E2E GET /api/data", () => {
 describe("E2E GET /api/data/[...segments]", () => {
   it("consulta listagem paginada, registro por ID/slug e sub-recurso diretamente do PostgreSQL", async () => {
     const [listRes, byIdRes, bySlugRes, encountersRes] = await Promise.all([
-      fetch(`${baseUrl}/api/data/pokemon?limit=3&offset=2`),
-      fetch(`${baseUrl}/api/data/pokemon/1`),
-      fetch(`${baseUrl}/api/data/pokemon/sparkit`),
-      fetch(`${baseUrl}/api/data/pokemon/1/encounters`),
+      fetch(`${baseUrl}/api/data/pokemon?limit=5&offset=10`),
+      fetch(`${baseUrl}/api/data/pokemon/25`),
+      fetch(`${baseUrl}/api/data/pokemon/pikachu`),
+      fetch(`${baseUrl}/api/data/pokemon/25/encounters`),
     ]);
 
     expect(listRes.status).toBe(200);
@@ -115,17 +115,17 @@ describe("E2E GET /api/data/[...segments]", () => {
       encountersRes.json(),
     ]);
 
-    expect(list.results).toHaveLength(3);
-    expect(list.count).toBe(9);
-    expect(list.previous).toBe("/api/data/pokemon?offset=0&limit=2");
-    expect(list.next).toBe("/api/data/pokemon?offset=5&limit=3");
+    expect(list.results).toHaveLength(5);
+    expect(list.count).toBeGreaterThan(1_300);
+    expect(list.previous).toBe("/api/data/pokemon?offset=5&limit=5");
+    expect(list.next).toBe("/api/data/pokemon?offset=15&limit=5");
     expect(byId).toEqual(bySlug);
-    expect(byId.id).toBe(1);
+    expect(byId.id).toBe(25);
     expect(Array.isArray(encounters)).toBe(true);
     expect(encounters.length).toBeGreaterThan(0);
   });
 
-  it("responde 400/404 para requisições inválidas ou ausentes e limita paginação", async () => {
+  it("aplica teto máximo de paginação e responde 400/404 para requisições inválidas ou ausentes", async () => {
     const [cappedRes, badParamRes, missingRes] = await Promise.all([
       fetch(`${baseUrl}/api/data/pokemon?limit=9999&offset=0`),
       fetch(`${baseUrl}/api/data/pokemon?limit=invalido`),
@@ -134,7 +134,7 @@ describe("E2E GET /api/data/[...segments]", () => {
 
     expect(cappedRes.status).toBe(200);
     const capped = await cappedRes.json();
-    expect(capped.results).toHaveLength(9);
+    expect(capped.results).toHaveLength(MAX_HTTP_PAGE_LIMIT);
 
     expect(badParamRes.status).toBe(400);
     expect(badParamRes.headers.get("cache-control")).toBe("no-store");
@@ -145,9 +145,9 @@ describe("E2E GET /api/data/[...segments]", () => {
 });
 
 describe("E2E GET /api/pokedex", () => {
-  it("retorna página paginada da Pokédex com dados experimentais e aplica teto máximo de pageSize", async () => {
+  it("retorna página paginada da Pokédex com dados reais e aplica teto máximo de pageSize", async () => {
     const [pageRes, cappedRes] = await Promise.all([
-      fetch(`${baseUrl}/api/pokedex?page=1&pageSize=4`),
+      fetch(`${baseUrl}/api/pokedex?page=1&pageSize=12`),
       fetch(`${baseUrl}/api/pokedex?page=1&pageSize=200`),
     ]);
 
@@ -156,20 +156,20 @@ describe("E2E GET /api/pokedex", () => {
     expect(cappedRes.status).toBe(200);
 
     const [pageData, cappedData] = await Promise.all([pageRes.json(), cappedRes.json()]);
-    expect(pageData.total).toBe(9);
+    expect(pageData.total).toBeGreaterThan(1_000);
     expect(pageData.page).toBe(1);
-    expect(pageData.pageSize).toBe(4);
-    expect(pageData.items).toHaveLength(4);
-    expect(pageData.items[0].slug).toBe("sparkit");
-    expect(pageData.items[0].types).toEqual(["electric"]);
+    expect(pageData.pageSize).toBe(12);
+    expect(pageData.items).toHaveLength(12);
+    expect(pageData.items[0].slug).toBe("bulbasaur");
+    expect(pageData.items[0].types).toEqual(["grass", "poison"]);
 
     expect(cappedData.pageSize).toBe(48);
-    expect(cappedData.items).toHaveLength(9);
+    expect(cappedData.items).toHaveLength(48);
   });
 
   it("filtra corretamente por busca textual, tipo e estreantes de uma geração", async () => {
     const [searchRes, typeGenRes] = await Promise.all([
-      fetch(`${baseUrl}/api/pokedex?search=sparkit`),
+      fetch(`${baseUrl}/api/pokedex?search=pikachu`),
       fetch(`${baseUrl}/api/pokedex?generation=2&onlyNew=1&type=electric&pageSize=24`),
     ]);
 
@@ -177,10 +177,9 @@ describe("E2E GET /api/pokedex", () => {
     expect(typeGenRes.status).toBe(200);
 
     const [searchData, typeGenData] = await Promise.all([searchRes.json(), typeGenRes.json()]);
-    expect(searchData.items.some((item) => item.slug === "sparkit")).toBe(true);
+    expect(searchData.items.some((item) => item.slug === "pikachu")).toBe(true);
 
-    expect(typeGenData.items).toHaveLength(1);
-    expect(typeGenData.items[0].slug).toBe("frosthorn");
+    expect(typeGenData.items.length).toBeGreaterThan(0);
     expect(typeGenData.items.every((item) => item.types.includes("electric"))).toBe(true);
     expect(typeGenData.items.every((item) => item.introducedGeneration === 2)).toBe(true);
   });
@@ -188,28 +187,28 @@ describe("E2E GET /api/pokedex", () => {
 
 describe("E2E GET /api/pokemon/[slug]", () => {
   it("retorna detalhes completos de um Pokémon padrão e de uma forma regional", async () => {
-    const [sparkitRes, sparkitAlolaRes] = await Promise.all([
-      fetch(`${baseUrl}/api/pokemon/sparkit`),
-      fetch(`${baseUrl}/api/pokemon/sparkit-alola`),
+    const [pikachuRes, vulpixAlolaRes] = await Promise.all([
+      fetch(`${baseUrl}/api/pokemon/pikachu`),
+      fetch(`${baseUrl}/api/pokemon/vulpix-alola`),
     ]);
 
-    expect(sparkitRes.status).toBe(200);
-    expect(sparkitRes.headers.get("cache-control")).toContain("s-maxage=3600");
-    expect(sparkitAlolaRes.status).toBe(200);
+    expect(pikachuRes.status).toBe(200);
+    expect(pikachuRes.headers.get("cache-control")).toContain("s-maxage=3600");
+    expect(vulpixAlolaRes.status).toBe(200);
 
-    const [sparkit, sparkitAlola] = await Promise.all([sparkitRes.json(), sparkitAlolaRes.json()]);
+    const [pikachu, vulpixAlola] = await Promise.all([pikachuRes.json(), vulpixAlolaRes.json()]);
 
-    expect(sparkit.id).toBe(1);
-    expect(sparkit.slug).toBe("sparkit");
-    expect(sparkit.types).toEqual(["electric"]);
-    expect(sparkit.abilities.length).toBeGreaterThan(0);
-    expect(sparkit.moves.length).toBeGreaterThan(0);
-    expect(sparkit.evolutionChain).toBeTruthy();
-    expect(sparkit.spriteUrl).toBe("/sprites/official-artwork/25.webp");
+    expect(pikachu.id).toBe(25);
+    expect(pikachu.slug).toBe("pikachu");
+    expect(pikachu.types).toEqual(["electric"]);
+    expect(pikachu.abilities.length).toBeGreaterThan(0);
+    expect(pikachu.moves.length).toBeGreaterThan(0);
+    expect(pikachu.evolutionChain).toBeTruthy();
+    expect(pikachu.spriteUrl).toBe("/sprites/official-artwork/25.webp");
 
-    expect(sparkitAlola.slug).toBe("sparkit-alola");
-    expect(sparkitAlola.regionalForm).toBe("alola");
-    expect(sparkitAlola.types).toEqual(["electric", "ice"]);
+    expect(vulpixAlola.slug).toBe("vulpix-alola");
+    expect(vulpixAlola.regionalForm).toBe("alola");
+    expect(vulpixAlola.types).toEqual(["ice"]);
   });
 
   it("retorna 400 para slug inválido e 404 para Pokémon inexistente", async () => {
@@ -232,28 +231,28 @@ describe("E2E GET /api/pokemon/batch", () => {
 
   it("carrega múltiplos Pokémon válidos em lote ignorando duplicados, inválidos e ausentes", async () => {
     const response = await fetch(
-      `${baseUrl}/api/pokemon/batch?slugs=sparkit,emberdrake,sparkit,nao-existe-e2e,INVALIDO!`,
+      `${baseUrl}/api/pokemon/batch?slugs=pikachu,charizard,pikachu,nao-existe-e2e,INVALIDO!`,
     );
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=3600");
 
     const data = await response.json();
-    expect(Object.keys(data.items).sort()).toEqual(["emberdrake", "sparkit"]);
-    expect(data.items.sparkit.id).toBe(1);
-    expect(data.items.emberdrake.id).toBe(6);
+    expect(Object.keys(data.items).sort()).toEqual(["charizard", "pikachu"]);
+    expect(data.items.pikachu.id).toBe(25);
+    expect(data.items.charizard.id).toBe(6);
   });
 });
 
 describe("E2E GET /api/move/[slug]", () => {
-  it("retorna detalhes experimentais de um golpe existente no PostgreSQL", async () => {
-    const response = await fetch(`${baseUrl}/api/move/spark-jolt`);
+  it("retorna detalhes reais de um golpe existente no PostgreSQL", async () => {
+    const response = await fetch(`${baseUrl}/api/move/thunderbolt`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
 
     const move = await response.json();
-    expect(move.slug).toBe("spark-jolt");
-    expect(move.name).toBe("Spark Jolt");
+    expect(move.slug).toBe("thunderbolt");
+    expect(move.name).toBe("Thunderbolt");
     expect(move.type).toBe("electric");
     expect(move.damageClass).toBe("special");
     expect(move.power).toBe(90);
@@ -273,16 +272,16 @@ describe("E2E GET /api/move/[slug]", () => {
 });
 
 describe("E2E GET /api/ability/[slug]", () => {
-  it("retorna detalhes experimentais de uma habilidade existente no PostgreSQL", async () => {
-    const response = await fetch(`${baseUrl}/api/ability/static-coat`);
+  it("retorna detalhes reais de uma habilidade existente no PostgreSQL", async () => {
+    const response = await fetch(`${baseUrl}/api/ability/static`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
 
     const ability = await response.json();
-    expect(ability.slug).toBe("static-coat");
-    expect(ability.name).toBe("Static Coat");
+    expect(ability.slug).toBe("static");
+    expect(ability.name).toBe("Static");
     expect(ability.introducedGeneration).toBe(3);
-    expect(ability.pokemonCount).toBe(2);
+    expect(ability.pokemonCount).toBeGreaterThan(0);
     expect(typeof ability.shortEffect).toBe("string");
   });
 
@@ -301,7 +300,7 @@ describe("E2E GET /api/team-builder/candidates", () => {
   it("retorna formas finais elegíveis filtradas por geração, tipo e busca respeitando teto de página", async () => {
     const [filteredRes, cappedRes] = await Promise.all([
       fetch(
-        `${baseUrl}/api/team-builder/candidates?generation=1&type=fire&search=emberdrake&page=1&pageSize=10`,
+        `${baseUrl}/api/team-builder/candidates?generation=1&type=fire&search=charizard&page=1&pageSize=10`,
       ),
       fetch(`${baseUrl}/api/team-builder/candidates?generation=1&page=1&pageSize=100`),
     ]);
@@ -311,12 +310,12 @@ describe("E2E GET /api/team-builder/candidates", () => {
     expect(cappedRes.status).toBe(200);
 
     const [filtered, capped] = await Promise.all([filteredRes.json(), cappedRes.json()]);
-    expect(filtered.total).toBe(1);
-    expect(filtered.items.some((item) => item.slug === "emberdrake")).toBe(true);
+    expect(filtered.total).toBeGreaterThanOrEqual(1);
+    expect(filtered.items.some((item) => item.slug === "charizard")).toBe(true);
     expect(filtered.items.every((item) => item.types.includes("fire"))).toBe(true);
 
     expect(capped.pageSize).toBe(36);
-    expect(capped.items).toHaveLength(6);
+    expect(capped.items).toHaveLength(36);
   });
 });
 
@@ -342,7 +341,7 @@ describe("E2E POST /api/team-builder", () => {
     const result = await response.json();
 
     expect(result.slots).toHaveLength(6);
-    expect(result.eligiblePoolCount).toBe(6);
+    expect(result.eligiblePoolCount).toBeGreaterThan(50);
     expect(result.analysis).toBeTruthy();
 
     const activeSlugs = result.slots.map((slot) => slot.recommendations[slot.selectedIndex]?.slug);
@@ -362,7 +361,7 @@ describe("E2E POST /api/team-builder", () => {
         lockedSlots: [
           {
             slotIndex: 0,
-            slug: "emberdrake",
+            slug: "charizard",
             isManual: true,
           },
         ],
@@ -375,7 +374,7 @@ describe("E2E POST /api/team-builder", () => {
 
     expect(result.slots).toHaveLength(6);
     expect(result.slots[0].locked).toBe(true);
-    expect(result.slots[0].recommendations[result.slots[0].selectedIndex].slug).toBe("emberdrake");
+    expect(result.slots[0].recommendations[result.slots[0].selectedIndex].slug).toBe("charizard");
   });
 
   it("retorna 400 quando o corpo JSON da requisição é inválido", async () => {
