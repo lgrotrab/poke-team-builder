@@ -36,7 +36,7 @@ jobs:
           --health-retries=10
 
     env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/poke_team_builder
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/poke_team_builder?sslmode=disable
 
     steps:
       - name: Baixar código do repositório
@@ -79,7 +79,7 @@ jobs:
           --health-retries=10
 
     env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/poke_team_builder
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/poke_team_builder?sslmode=disable
 
     steps:
       - name: Baixar código do repositório

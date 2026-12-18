@@ -9,13 +9,12 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "pg";
 import sharp from "sharp";
+import { buildPostgresClientConfig } from "../lib/postgres-config.js";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
 
 const SCHEMA_SQL_PATH = path.join(PROJECT_ROOT, "db", "schema.sql");
-const DEFAULT_LOCAL_DATABASE_URL =
-  "postgresql://postgres:postgres@127.0.0.1:5432/poke_team_builder";
 
 const SPRITES_DIR = path.join(PROJECT_ROOT, "public", "sprites");
 const OFFICIAL_ARTWORK_DIR = path.join(SPRITES_DIR, "official-artwork");
@@ -50,12 +49,7 @@ function loadEnvIfPresent() {
 }
 
 function createPgClient() {
-  const connectionString = process.env.DATABASE_URL?.trim() || DEFAULT_LOCAL_DATABASE_URL;
-  const config = { connectionString };
-  if (process.env.DATABASE_SSL === "true") {
-    config.ssl = { rejectUnauthorized: false };
-  }
-  return new Client(config);
+  return new Client(buildPostgresClientConfig(process.env));
 }
 
 // Registra a resolução do atalho "@/" para importar o catálogo real de lib/pokemon-mappers.js

@@ -18,7 +18,7 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 ```text
 app/          # Rotas Next.js App Router, layout raiz (cabeçalho/rodapé), estilos globais e rotas de API
 components/   # Componentes de UI compartilhados na raiz e agrupados em pokedex/ e team-builder/
-db/           # Schema PostgreSQL (schema.sql) e massa fictícia para testes isolados (seed-fake.sql)
+db/           # Schema PostgreSQL (schema.sql)
 lib/          # Regras puras, acesso ao banco PostgreSQL (com pool e cache) e hooks de cliente
 tests/        # Testes automatizados: unit/ (TDD rápido), *.test.js (E2E da API com PostgreSQL real) e ui/ (Playwright)
 ```

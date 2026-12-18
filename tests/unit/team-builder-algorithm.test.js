@@ -40,7 +40,7 @@ function makeCandidate({
   };
 }
 
-// Pool sintético enxuto e diversificado para testar regras do algoritmo sem depender do SQLite
+// Pool sintético enxuto e diversificado para testar regras do algoritmo sem depender do banco de dados
 const SAMPLE_POOL = [
   makeCandidate({
     id: 3,

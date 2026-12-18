@@ -1,4 +1,4 @@
--- Schema PostgreSQL 19 equivalente ao banco local data/pokeapi.sqlite
+-- Schema PostgreSQL 19 para armazenamento dos recursos da PokéAPI v2
 -- Os payloads usam JSONB nativo (com compressão TOAST lz4 padrão do PostgreSQL 19),
 -- eliminando a necessidade de Brotli manual e permitindo consultas diretas nos campos JSON.
 

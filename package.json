@@ -20,8 +20,6 @@
     "db:logs": "docker compose logs -f postgres",
     "db:psql": "docker compose exec postgres sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'",
     "db:schema": "docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"' < db/schema.sql",
-    "db:seed:fake": "docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"' < db/seed-fake.sql",
-    "db:migrate:sqlite": "node scripts/migrate-sqlite-to-postgres.mjs",
     "test": "next build && vitest run",
     "test:unit": "vitest run --project unit",
     "test:watch": "vitest --project unit",
