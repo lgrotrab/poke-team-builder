@@ -6,17 +6,16 @@ import fsp from "node:fs/promises";
 import * as nodeModule from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import zlib from "node:zlib";
+import { Client } from "pg";
 import sharp from "sharp";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
 
-const DATA_DIR = path.join(PROJECT_ROOT, "data");
-const FINAL_DB_PATH = path.join(DATA_DIR, "pokeapi.sqlite");
-const FINAL_SLUGS_PATH = path.join(DATA_DIR, "pokemon-slugs.json");
+const SCHEMA_SQL_PATH = path.join(PROJECT_ROOT, "db", "schema.sql");
+const DEFAULT_LOCAL_DATABASE_URL =
+  "postgresql://postgres:postgres@127.0.0.1:5432/poke_team_builder";
 
 const SPRITES_DIR = path.join(PROJECT_ROOT, "public", "sprites");
 const OFFICIAL_ARTWORK_DIR = path.join(SPRITES_DIR, "official-artwork");
@@ -24,13 +23,15 @@ const FRONT_DEFAULT_DIR = path.join(SPRITES_DIR, "front-default");
 
 const API_DATA_REPO_URL = "https://github.com/PokeAPI/api-data.git";
 const SPRITES_REPO_URL = "https://github.com/PokeAPI/sprites.git";
-const SCHEMA_VERSION = "1";
+const SCHEMA_VERSION = "2";
 
 const DEFAULT_SPRITES_REF = "master";
 const DEFAULT_CONCURRENCY = 16;
 const DEFAULT_ARTWORK_QUALITY = 80;
 const SPRITE_DOWNLOAD_TIMEOUT_MS = 20_000;
 const MAX_DOWNLOAD_RETRIES = 3;
+const ENTRIES_BATCH_SIZE = 200;
+const SUBRESOURCES_BATCH_SIZE = 200;
 
 const POKEAPI_URL_PREFIX_REGEX = /^(?:https?:\/\/pokeapi\.co)?\/api\/v2\/(.*)$/i;
 const OFFICIAL_ARTWORK_URL_REGEX =
@@ -41,12 +42,21 @@ const GITHUB_SPRITE_URL_REGEX = /^https?:\/\/raw\.githubusercontent\.com\/PokeAP
 const GITHUB_CRIES_URL_REGEX = /^https?:\/\/raw\.githubusercontent\.com\/PokeAPI\/cries\//i;
 const NUMERIC_ID_REGEX = /^-?\d+$/;
 
-const BROTLI_OPTIONS = {
-  params: {
-    [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT,
-    [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
-  },
-};
+function loadEnvIfPresent() {
+  const envPath = path.join(PROJECT_ROOT, ".env");
+  if (typeof process.loadEnvFile === "function" && fs.existsSync(envPath)) {
+    process.loadEnvFile(envPath);
+  }
+}
+
+function createPgClient() {
+  const connectionString = process.env.DATABASE_URL?.trim() || DEFAULT_LOCAL_DATABASE_URL;
+  const config = { connectionString };
+  if (process.env.DATABASE_SSL === "true") {
+    config.ssl = { rejectUnauthorized: false };
+  }
+  return new Client(config);
+}
 
 // Registra a resolução do atalho "@/" para importar o catálogo real de lib/pokemon-mappers.js
 // mantendo compatibilidade com qualquer versão do Node 22+
@@ -495,192 +505,180 @@ function transformPayload(value, context) {
   return value;
 }
 
-function compressJson(payload) {
-  const jsonText = JSON.stringify(payload);
-  return zlib.brotliCompressSync(Buffer.from(jsonText, "utf8"), BROTLI_OPTIONS);
-}
-
-function decompressJson(blob) {
-  const buffer = zlib.brotliDecompressSync(Buffer.from(blob));
-  return JSON.parse(buffer.toString("utf8"));
-}
-
-// Cria o schema SQLite otimizado para consultas somente leitura, paginação ordenada e sub-recursos
-function initializeSchema(db) {
-  db.exec(`
-    PRAGMA page_size = 4096;
-    PRAGMA journal_mode = MEMORY;
-    PRAGMA synchronous = OFF;
-    PRAGMA temp_store = MEMORY;
-
-    CREATE TABLE sync_metadata (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    ) WITHOUT ROWID;
-
-    CREATE TABLE resources (
-      name TEXT PRIMARY KEY,
-      is_singleton INTEGER NOT NULL DEFAULT 0,
-      record_count INTEGER NOT NULL DEFAULT 0,
-      payload BLOB
-    ) WITHOUT ROWID;
-
-    CREATE TABLE entries (
-      resource TEXT NOT NULL,
-      id INTEGER NOT NULL,
-      slug TEXT,
-      payload BLOB NOT NULL,
-      PRIMARY KEY (resource, id)
-    ) WITHOUT ROWID;
-
-    CREATE INDEX idx_entries_resource_slug
-      ON entries (resource, slug)
-      WHERE slug IS NOT NULL;
-
-    CREATE TABLE subresources (
-      resource TEXT NOT NULL,
-      parent_id INTEGER NOT NULL,
-      subresource TEXT NOT NULL,
-      payload BLOB NOT NULL,
-      PRIMARY KEY (resource, parent_id, subresource)
-    ) WITHOUT ROWID;
-  `);
-}
-
-// Valida integridade estrutural, ausência de arquivos -wal/-shm e leituras reais em modo readOnly
-function validateGeneratedDatabase(dbPath, expectedCounts) {
-  const walPath = `${dbPath}-wal`;
-  const shmPath = `${dbPath}-shm`;
-  if (fs.existsSync(walPath) || fs.existsSync(shmPath)) {
-    throw new Error("Arquivos temporários -wal ou -shm permaneceram após o fechamento do banco.");
+async function flushEntriesBatch(pgClient, batch) {
+  if (batch.length === 0) {
+    return;
   }
 
-  const roDb = new DatabaseSync(dbPath, { readOnly: true });
-  try {
-    const integrity = roDb.prepare("PRAGMA integrity_check").get();
-    if (integrity?.integrity_check !== "ok") {
-      throw new Error(`Falha no PRAGMA integrity_check: ${JSON.stringify(integrity)}`);
-    }
+  const resources = new Array(batch.length);
+  const ids = new Array(batch.length);
+  const slugs = new Array(batch.length);
+  const payloads = new Array(batch.length);
 
-    const journalMode = roDb.prepare("PRAGMA journal_mode").get();
-    if (journalMode?.journal_mode?.toLowerCase() !== "delete") {
-      throw new Error(`journal_mode inesperado: ${journalMode?.journal_mode}`);
-    }
+  for (let i = 0; i < batch.length; i += 1) {
+    resources[i] = batch[i].resource;
+    ids[i] = batch[i].id;
+    slugs[i] = batch[i].slug;
+    payloads[i] = batch[i].payload;
+  }
 
-    const totalResources = roDb.prepare("SELECT COUNT(*) AS count FROM resources").get().count;
-    const totalEntries = roDb.prepare("SELECT COUNT(*) AS count FROM entries").get().count;
-    const totalSubresources = roDb
-      .prepare("SELECT COUNT(*) AS count FROM subresources")
-      .get().count;
+  await pgClient.query(
+    `
+      INSERT INTO entries (resource, id, slug, payload)
+      SELECT *
+      FROM UNNEST($1::text[], $2::integer[], $3::text[], $4::jsonb[])
+    `,
+    [resources, ids, slugs, payloads],
+  );
+}
 
-    if (
-      totalResources !== expectedCounts.resources ||
-      totalEntries !== expectedCounts.entries ||
-      totalSubresources !== expectedCounts.subresources
-    ) {
-      throw new Error(
-        `Contagens divergentes na validação: esperado=${JSON.stringify(expectedCounts)}, obtido=${JSON.stringify({ resources: totalResources, entries: totalEntries, subresources: totalSubresources })}`,
-      );
-    }
+async function flushSubresourcesBatch(pgClient, batch) {
+  if (batch.length === 0) {
+    return;
+  }
 
-    // Valida leitura real de recurso por ID, por slug, sub-recurso, recursos sem slug e ID negativo
-    const pikachuById = roDb
-      .prepare("SELECT payload FROM entries WHERE resource = 'pokemon' AND id = 25")
-      .get();
-    const pikachuBySlug = roDb
-      .prepare("SELECT payload FROM entries WHERE resource = 'pokemon' AND slug = 'pikachu'")
-      .get();
-    const pikachuEncounters = roDb
-      .prepare(
-        "SELECT payload FROM subresources WHERE resource = 'pokemon' AND parent_id = 25 AND subresource = 'encounters'",
-      )
-      .get();
-    const evolutionChain = roDb
-      .prepare("SELECT payload FROM entries WHERE resource = 'evolution-chain' AND id = 10")
-      .get();
-    const machine = roDb
-      .prepare("SELECT payload FROM entries WHERE resource = 'machine' AND id = 1")
-      .get();
-    const characteristic = roDb
-      .prepare("SELECT payload FROM entries WHERE resource = 'characteristic' AND id = 1")
-      .get();
-    const negativeAilment = roDb
-      .prepare("SELECT payload FROM entries WHERE resource = 'move-ailment' AND id = -1")
-      .get();
+  const resources = new Array(batch.length);
+  const parentIds = new Array(batch.length);
+  const subresources = new Array(batch.length);
+  const payloads = new Array(batch.length);
 
-    if (
-      !pikachuById ||
-      !pikachuBySlug ||
-      !pikachuEncounters ||
-      !evolutionChain ||
-      !machine ||
-      !characteristic ||
-      !negativeAilment
-    ) {
-      throw new Error(
-        "Um ou mais registros essenciais de validação não foram encontrados no banco.",
-      );
-    }
+  for (let i = 0; i < batch.length; i += 1) {
+    resources[i] = batch[i].resource;
+    parentIds[i] = batch[i].parentId;
+    subresources[i] = batch[i].subresource;
+    payloads[i] = batch[i].payload;
+  }
 
-    const pikachu = decompressJson(pikachuById.payload);
-    if (pikachu.name !== "pikachu") {
-      throw new Error("Payload de pokemon/25 inválido após descompressão.");
-    }
-    if (pikachu.species?.url !== "/api/data/pokemon-species/25/") {
-      throw new Error(`URL de espécie não reescrita corretamente: ${pikachu.species?.url}`);
-    }
-    if (pikachu.location_area_encounters !== "/api/data/pokemon/25/encounters") {
-      throw new Error(
-        `URL de encounters não reescrita corretamente: ${pikachu.location_area_encounters}`,
-      );
-    }
-    if (
-      pikachu.sprites?.other?.["official-artwork"]?.front_default !==
-      "/sprites/official-artwork/25.webp"
-    ) {
-      throw new Error(
-        `Sprite official-artwork de Pikachu inesperado: ${pikachu.sprites?.other?.["official-artwork"]?.front_default}`,
-      );
-    }
-    if (pikachu.sprites?.front_default !== "/sprites/front-default/25.webp") {
-      throw new Error(
-        `Sprite front_default de Pikachu inesperado: ${pikachu.sprites?.front_default}`,
-      );
-    }
-    if (pikachu.sprites?.front_shiny !== null || pikachu.sprites?.back_default !== null) {
-      throw new Error("Sprites fora do escopo não foram zerados para null.");
-    }
+  await pgClient.query(
+    `
+      INSERT INTO subresources (resource, parent_id, subresource, payload)
+      SELECT *
+      FROM UNNEST($1::text[], $2::integer[], $3::text[], $4::jsonb[])
+    `,
+    [resources, parentIds, subresources, payloads],
+  );
+}
 
-    const serializedPikachu = JSON.stringify(pikachu);
-    if (
-      serializedPikachu.includes("pokeapi.co") ||
-      serializedPikachu.includes("raw.githubusercontent.com")
-    ) {
-      throw new Error("Encontrada referência externa residual em pokemon/25.");
-    }
+// Valida contagens e integridade dos dados ingeridos no PostgreSQL antes do COMMIT
+async function validateSyncedDatabase(pgClient, expectedCounts) {
+  const countsResult = await pgClient.query(`
+    SELECT
+      (SELECT COUNT(*)::int FROM resources) AS resources,
+      (SELECT COUNT(*)::int FROM entries) AS entries,
+      (SELECT COUNT(*)::int FROM subresources) AS subresources
+  `);
+  const actual = countsResult.rows[0];
 
-    const chain = decompressJson(evolutionChain.payload);
-    if (!chain?.chain?.species?.url?.startsWith("/api/data/pokemon-species/")) {
-      throw new Error("Payload de evolution-chain/10 inválido após descompressão.");
-    }
-  } finally {
-    roDb.close();
+  if (
+    actual.resources !== expectedCounts.resources ||
+    actual.entries !== expectedCounts.entries ||
+    actual.subresources !== expectedCounts.subresources
+  ) {
+    throw new Error(
+      `Contagens divergentes na validação: esperado=${JSON.stringify(expectedCounts)}, obtido=${JSON.stringify(actual)}`,
+    );
+  }
+
+  const pikachuById = await pgClient.query(
+    "SELECT payload FROM entries WHERE resource = 'pokemon' AND id = 25",
+  );
+  const pikachuBySlug = await pgClient.query(
+    "SELECT id FROM entries WHERE resource = 'pokemon' AND slug = 'pikachu' ORDER BY id ASC LIMIT 1",
+  );
+  const pikachuEncounters = await pgClient.query(
+    "SELECT payload FROM subresources WHERE resource = 'pokemon' AND parent_id = 25 AND subresource = 'encounters'",
+  );
+  const evolutionChain = await pgClient.query(
+    "SELECT payload FROM entries WHERE resource = 'evolution-chain' AND id = 10",
+  );
+  const machine = await pgClient.query(
+    "SELECT id FROM entries WHERE resource = 'machine' AND id = 1",
+  );
+  const characteristic = await pgClient.query(
+    "SELECT id FROM entries WHERE resource = 'characteristic' AND id = 1",
+  );
+  const negativeAilment = await pgClient.query(
+    "SELECT slug FROM entries WHERE resource = 'move-ailment' AND id = -1",
+  );
+  const roseliBerry = await pgClient.query(
+    "SELECT id FROM entries WHERE resource = 'item' AND slug = 'roseli-berry' ORDER BY id ASC LIMIT 1",
+  );
+  const metaResource = await pgClient.query(
+    "SELECT is_singleton, payload FROM resources WHERE name = 'meta'",
+  );
+
+  const pikachu = pikachuById.rows[0]?.payload;
+  const chain = evolutionChain.rows[0]?.payload;
+
+  if (
+    !pikachu ||
+    pikachuBySlug.rows[0]?.id !== 25 ||
+    !Array.isArray(pikachuEncounters.rows[0]?.payload) ||
+    !chain ||
+    machine.rows[0]?.id !== 1 ||
+    characteristic.rows[0]?.id !== 1 ||
+    negativeAilment.rows[0]?.slug !== "unknown" ||
+    roseliBerry.rows[0]?.id !== 723 ||
+    metaResource.rows[0]?.is_singleton !== true
+  ) {
+    throw new Error(
+      "Um ou mais registros essenciais de validação não foram encontrados no PostgreSQL.",
+    );
+  }
+
+  if (pikachu.name !== "pikachu") {
+    throw new Error("Payload de pokemon/25 inválido.");
+  }
+  if (pikachu.species?.url !== "/api/data/pokemon-species/25/") {
+    throw new Error(`URL de espécie não reescrita corretamente: ${pikachu.species?.url}`);
+  }
+  if (pikachu.location_area_encounters !== "/api/data/pokemon/25/encounters") {
+    throw new Error(
+      `URL de encounters não reescrita corretamente: ${pikachu.location_area_encounters}`,
+    );
+  }
+  if (
+    pikachu.sprites?.other?.["official-artwork"]?.front_default !==
+    "/sprites/official-artwork/25.webp"
+  ) {
+    throw new Error(
+      `Sprite official-artwork de Pikachu inesperado: ${pikachu.sprites?.other?.["official-artwork"]?.front_default}`,
+    );
+  }
+  if (pikachu.sprites?.front_default !== "/sprites/front-default/25.webp") {
+    throw new Error(
+      `Sprite front_default de Pikachu inesperado: ${pikachu.sprites?.front_default}`,
+    );
+  }
+  if (pikachu.sprites?.front_shiny !== null || pikachu.sprites?.back_default !== null) {
+    throw new Error("Sprites fora do escopo não foram zerados para null.");
+  }
+
+  const serializedPikachu = JSON.stringify(pikachu);
+  if (
+    serializedPikachu.includes("pokeapi.co") ||
+    serializedPikachu.includes("raw.githubusercontent.com")
+  ) {
+    throw new Error("Encontrada referência externa residual em pokemon/25.");
+  }
+
+  if (!chain?.chain?.species?.url?.startsWith("/api/data/pokemon-species/")) {
+    throw new Error("Payload de evolution-chain/10 inválido.");
   }
 }
 
 async function main() {
   const startedAt = Date.now();
   const options = parseCliArgs(process.argv.slice(2));
+  loadEnvIfPresent();
 
   registerProjectAliasLoader();
   const { buildCatalogEntries } = await import("../lib/pokemon-mappers.js");
-
-  await fsp.mkdir(DATA_DIR, { recursive: true });
+  const schemaSql = await fsp.readFile(SCHEMA_SQL_PATH, "utf8");
 
   const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), "pokeapi-sync-"));
   const repoDir = path.join(tempDir, "api-data");
-  const tempDbPath = path.join(DATA_DIR, `pokeapi.sqlite.tmp-${process.pid}`);
-  const tempSlugsPath = path.join(DATA_DIR, `pokemon-slugs.json.tmp-${process.pid}`);
+  const pgClient = createPgClient();
 
   try {
     console.log("1/5 Clonando PokeAPI/api-data (--depth=1) em pasta temporária...");
@@ -713,11 +711,7 @@ async function main() {
       stats: spriteStats,
     } = await syncCatalogSprites(targetSpriteIds, options);
 
-    console.log("4/5 Ingerindo todos os recursos no SQLite temporário...");
-    if (fs.existsSync(tempDbPath)) {
-      await fsp.unlink(tempDbPath);
-    }
-
+    console.log("4/5 Ingerindo todos os recursos no PostgreSQL em transação atômica...");
     const transformContext = {
       availableOfficialArtworkIds,
       availableFrontDefaultIds,
@@ -741,22 +735,14 @@ async function main() {
     let totalEntries = 0;
     let totalSubresources = 0;
 
-    const db = new DatabaseSync(tempDbPath);
+    await pgClient.connect();
+    await pgClient.query(schemaSql);
+
+    await pgClient.query("BEGIN");
     try {
-      initializeSchema(db);
-
-      const insertResource = db.prepare(
-        "INSERT INTO resources (name, is_singleton, record_count, payload) VALUES (?, ?, ?, ?)",
+      await pgClient.query(
+        "TRUNCATE TABLE subresources, entries, resources, sync_metadata RESTART IDENTITY CASCADE",
       );
-      const insertEntry = db.prepare(
-        "INSERT INTO entries (resource, id, slug, payload) VALUES (?, ?, ?, ?)",
-      );
-      const insertSubresource = db.prepare(
-        "INSERT INTO subresources (resource, parent_id, subresource, payload) VALUES (?, ?, ?, ?)",
-      );
-      const insertMetadata = db.prepare("INSERT INTO sync_metadata (key, value) VALUES (?, ?)");
-
-      db.exec("BEGIN");
 
       for (const resourceName of topDirs) {
         const resourceDir = path.join(v2Root, resourceName);
@@ -772,14 +758,25 @@ async function main() {
           if (fs.existsSync(singletonFile)) {
             const raw = JSON.parse(await fsp.readFile(singletonFile, "utf8"));
             const transformed = transformPayload(raw, transformContext);
-            insertResource.run(resourceName, 1, 0, compressJson(transformed));
+            await pgClient.query(
+              "INSERT INTO resources (name, is_singleton, record_count, payload) VALUES ($1, TRUE, 0, $2::jsonb)",
+              [resourceName, JSON.stringify(transformed)],
+            );
             resourceSummaries.push({ name: resourceName, count: 0, subCount: 0, singleton: true });
           }
           continue;
         }
 
+        // Registra o recurso pai antes dos filhos para satisfazer a chave estrangeira
+        await pgClient.query(
+          "INSERT INTO resources (name, is_singleton, record_count, payload) VALUES ($1, FALSE, 0, NULL)",
+          [resourceName],
+        );
+
         let resourceCount = 0;
         let resourceSubCount = 0;
+        let entriesBatch = [];
+        let subBatch = [];
 
         for (const idDir of idDirs) {
           const entryDir = path.join(resourceDir, idDir.name);
@@ -794,7 +791,12 @@ async function main() {
                   ? transformed.name
                   : null;
 
-              insertEntry.run(resourceName, idDir.id, slug, compressJson(transformed));
+              entriesBatch.push({
+                resource: resourceName,
+                id: idDir.id,
+                slug,
+                payload: JSON.stringify(transformed),
+              });
               resourceCount += 1;
               totalEntries += 1;
 
@@ -806,20 +808,41 @@ async function main() {
               if (fs.existsSync(subFile)) {
                 const rawSub = JSON.parse(await fsp.readFile(subFile, "utf8"));
                 const transformedSub = transformPayload(rawSub, transformContext);
-                insertSubresource.run(
-                  resourceName,
-                  idDir.id,
-                  item.name,
-                  compressJson(transformedSub),
-                );
+                subBatch.push({
+                  resource: resourceName,
+                  parentId: idDir.id,
+                  subresource: item.name,
+                  payload: JSON.stringify(transformedSub),
+                });
                 resourceSubCount += 1;
                 totalSubresources += 1;
               }
             }
           }
+
+          if (entriesBatch.length >= ENTRIES_BATCH_SIZE) {
+            await flushEntriesBatch(pgClient, entriesBatch);
+            entriesBatch = [];
+            if (subBatch.length >= SUBRESOURCES_BATCH_SIZE) {
+              await flushSubresourcesBatch(pgClient, subBatch);
+              subBatch = [];
+            }
+          }
         }
 
-        insertResource.run(resourceName, 0, resourceCount, null);
+        // Garante que todos os registros pais foram inseridos antes dos sub-recursos restantes
+        if (entriesBatch.length > 0) {
+          await flushEntriesBatch(pgClient, entriesBatch);
+        }
+        if (subBatch.length > 0) {
+          await flushSubresourcesBatch(pgClient, subBatch);
+        }
+
+        await pgClient.query("UPDATE resources SET record_count = $1 WHERE name = $2", [
+          resourceCount,
+          resourceName,
+        ]);
+
         resourceSummaries.push({
           name: resourceName,
           count: resourceCount,
@@ -844,62 +867,62 @@ async function main() {
         ["sprites_repo", "PokeAPI/sprites"],
         ["sprites_ref", options.spritesRef],
         ["sprites_commit", spritesCommit],
-        ["compression", "brotli"],
+        ["compression", "jsonb-lz4"],
         ["language_filter", "en"],
         ["resource_count", String(resourceSummaries.length)],
         ["record_count", String(totalEntries)],
         ["subresource_count", String(totalSubresources)],
-        ["pokemon_slug_count", String(pokemonSlugs.length)],
+        ["pokemon_slug_count", String(new Set(pokemonSlugs).size)],
         ["catalog_pokemon_count", String(catalogEntries.length)],
         ["sprites_official_artwork_count", String(availableOfficialArtworkIds.size)],
         ["sprites_front_default_count", String(availableFrontDefaultIds.size)],
       ];
 
       for (const [key, value] of metadataPairs) {
-        insertMetadata.run(key, value);
+        await pgClient.query("INSERT INTO sync_metadata (key, value) VALUES ($1, $2)", [
+          key,
+          value,
+        ]);
       }
 
-      db.exec("COMMIT");
+      console.log("5/5 Validando integridade no PostgreSQL e efetivando transação...");
+      await validateSyncedDatabase(pgClient, {
+        resources: resourceSummaries.length,
+        entries: totalEntries,
+        subresources: totalSubresources,
+      });
 
-      // Finaliza o banco de forma segura para ambiente somente leitura na Vercel (sem -wal/-shm)
-      db.exec("PRAGMA journal_mode = DELETE;");
-      db.exec("VACUUM;");
-      db.exec("PRAGMA optimize;");
-    } finally {
-      db.close();
+      await pgClient.query("COMMIT");
+    } catch (error) {
+      await pgClient.query("ROLLBACK");
+      throw error;
     }
 
-    console.log(
-      "5/5 Validando integridade do banco em modo somente leitura e promovendo arquivos...",
-    );
-    validateGeneratedDatabase(tempDbPath, {
-      resources: resourceSummaries.length,
-      entries: totalEntries,
-      subresources: totalSubresources,
-    });
+    await pgClient.query("ANALYZE sync_metadata, resources, entries, subresources");
 
-    const sortedSlugs = Array.from(new Set(pokemonSlugs)).toSorted((a, b) => a.localeCompare(b));
-    await fsp.writeFile(tempSlugsPath, `${JSON.stringify(sortedSlugs, null, 2)}\n`, "utf8");
+    const sizeResult = await pgClient.query(`
+      SELECT
+        pg_size_pretty(pg_database_size(current_database())) AS db_size,
+        pg_size_pretty(pg_total_relation_size('resources')) AS resources_size,
+        pg_size_pretty(pg_total_relation_size('entries')) AS entries_size,
+        pg_size_pretty(pg_total_relation_size('subresources')) AS subresources_size
+    `);
+    const sizes = sizeResult.rows[0];
 
-    // Substituição atômica somente após validação completa
-    await fsp.rename(tempDbPath, FINAL_DB_PATH);
-    await fsp.rename(tempSlugsPath, FINAL_SLUGS_PATH);
-
-    const dbStat = await fsp.stat(FINAL_DB_PATH);
-    const slugsStat = await fsp.stat(FINAL_SLUGS_PATH);
     const artworkSize = await getDirectorySizeBytes(OFFICIAL_ARTWORK_DIR);
     const frontDefaultSize = await getDirectorySizeBytes(FRONT_DEFAULT_DIR);
     const totalSpritesBytes = artworkSize.total + frontDefaultSize.total;
     const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
 
-    console.log("\n=== Sincronização concluída com sucesso ===");
+    console.log("\n=== Sincronização concluída com sucesso (PostgreSQL) ===");
     console.log(`Tempo total: ${elapsedSeconds}s`);
     console.log(`Fonte api-data: PokeAPI/api-data @ ${commitSha}`);
     console.log(`Fonte sprites:  PokeAPI/sprites @ ${options.spritesRef} (${spritesCommit})`);
-    console.log(`Recursos ingeridos:     ${resourceSummaries.length}`);
-    console.log(`Registros (entries):    ${totalEntries}`);
-    console.log(`Sub-recursos:           ${totalSubresources}`);
-    console.log(`Slugs de Pokémon:       ${sortedSlugs.length}`);
+    console.log(`Recursos ingeridos:     ${resourceSummaries.length} (${sizes.resources_size})`);
+    console.log(`Registros (entries):    ${totalEntries} (${sizes.entries_size})`);
+    console.log(`Sub-recursos:           ${totalSubresources} (${sizes.subresources_size})`);
+    console.log(`Tamanho total do DB:    ${sizes.db_size}`);
+    console.log(`Slugs de Pokémon:       ${new Set(pokemonSlugs).size}`);
     console.log(`Catálogo (Gen 1–9+reg): ${catalogEntries.length}`);
     console.log(`URLs da API reescritas: ${transformContext.counters.rewrittenApiUrls}`);
     console.log(`Sprites locais ligados: ${transformContext.counters.rewrittenLocalSprites}`);
@@ -924,9 +947,7 @@ async function main() {
     if (spriteStats.orphansRemoved > 0) {
       console.log(`  Sprites órfãos removidos: ${spriteStats.orphansRemoved}`);
     }
-    console.log("\n--- Tamanhos finais ---");
-    console.log(`data/pokeapi.sqlite:              ${formatBytes(dbStat.size)}`);
-    console.log(`data/pokemon-slugs.json:          ${formatBytes(slugsStat.size)}`);
+    console.log("\n--- Tamanhos de sprites ---");
     console.log(
       `public/sprites/official-artwork/: ${formatBytes(artworkSize.total)} (${artworkSize.fileCount} arquivos)`,
     );
@@ -937,24 +958,15 @@ async function main() {
       `public/sprites/ (total):          ${formatBytes(totalSpritesBytes)} (${artworkSize.fileCount + frontDefaultSize.fileCount} arquivos)`,
     );
 
-    const dbMiB = dbStat.size / (1024 * 1024);
     const spritesMiB = totalSpritesBytes / (1024 * 1024);
-    if (dbMiB >= 45) {
-      console.warn(
-        `\n[ALERTA] data/pokeapi.sqlite atingiu ${dbMiB.toFixed(2)} MiB (alvo ideal < 45–50 MiB).`,
-      );
-    }
     if (spritesMiB >= 60) {
       console.warn(
         `\n[ALERTA] public/sprites/ atingiu ${spritesMiB.toFixed(2)} MiB (alvo ideal < 60 MiB).`,
       );
     }
   } finally {
+    await pgClient.end().catch(() => {});
     await fsp.rm(tempDir, { recursive: true, force: true });
-    await fsp.rm(tempDbPath, { force: true });
-    await fsp.rm(`${tempDbPath}-wal`, { force: true });
-    await fsp.rm(`${tempDbPath}-shm`, { force: true });
-    await fsp.rm(tempSlugsPath, { force: true });
   }
 }
 
