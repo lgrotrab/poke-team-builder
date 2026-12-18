@@ -37,9 +37,13 @@ export async function GET(request, context) {
       : LOCAL_API_BASE_PATH;
 
   try {
-    const payload = queryLocalPokeApiBySegments(decodedSegments, request.nextUrl.searchParams, {
-      enforceMaxLimit: true,
-    });
+    const payload = await queryLocalPokeApiBySegments(
+      decodedSegments,
+      request.nextUrl.searchParams,
+      {
+        enforceMaxLimit: true,
+      },
+    );
 
     return NextResponse.json(payload, {
       headers: {
