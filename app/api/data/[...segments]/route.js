@@ -67,7 +67,9 @@ export async function GET(request, context) {
     }
 
     const message =
-      error instanceof Error ? error.message : "Erro interno ao consultar o banco local da PokéAPI.";
+      error instanceof Error
+        ? error.message
+        : "Erro interno ao consultar o banco local da PokéAPI.";
     return NextResponse.json(
       { error: message, status: 500, path: requestPath },
       {
