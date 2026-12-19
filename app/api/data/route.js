@@ -6,7 +6,7 @@ const SUCCESS_CACHE_CONTROL = "public, max-age=3600, s-maxage=86400, stale-while
 // Retorna o índice raiz com todos os recursos locais disponíveis em /api/data/...
 export async function GET() {
   try {
-    const directory = getLocalResourceDirectory();
+    const directory = await getLocalResourceDirectory();
     return NextResponse.json(directory, {
       headers: {
         "Cache-Control": SUCCESS_CACHE_CONTROL,

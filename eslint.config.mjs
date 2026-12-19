@@ -16,7 +16,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     ".agents/**",
-    "data/**",
     "playwright-report/**",
     "test-results/**",
   ]),

@@ -7,12 +7,6 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  // Garante o banco SQLite apenas nas rotas/páginas que o consultam (sem empacotar no proxy.js)
-  outputFileTracingIncludes: {
-    "/": ["./data/pokeapi.sqlite"],
-    "/pokemon/**/*": ["./data/pokeapi.sqlite"],
-    "/api/**/*": ["./data/pokeapi.sqlite"],
-  },
   // Impede que os milhares de sprites estáticos em public/sprites/ entrem nas Serverless Functions
   outputFileTracingExcludes: {
     "/*": ["./public/sprites/**/*"],

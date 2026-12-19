@@ -37,9 +37,13 @@ export async function GET(request, context) {
       : LOCAL_API_BASE_PATH;
 
   try {
-    const payload = queryLocalPokeApiBySegments(decodedSegments, request.nextUrl.searchParams, {
-      enforceMaxLimit: true,
-    });
+    const payload = await queryLocalPokeApiBySegments(
+      decodedSegments,
+      request.nextUrl.searchParams,
+      {
+        enforceMaxLimit: true,
+      },
+    );
 
     return NextResponse.json(payload, {
       headers: {
@@ -63,7 +67,9 @@ export async function GET(request, context) {
     }
 
     const message =
-      error instanceof Error ? error.message : "Erro interno ao consultar o banco local da PokéAPI.";
+      error instanceof Error
+        ? error.message
+        : "Erro interno ao consultar o banco local da PokéAPI.";
     return NextResponse.json(
       { error: message, status: 500, path: requestPath },
       {

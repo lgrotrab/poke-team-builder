@@ -1,0 +1,43 @@
+# Banco de dados PostgreSQL 19 local com SSL habilitado
+# Referência oficial da imagem Docker: https://hub.docker.com/_/postgres
+services:
+  postgres:
+    image: postgres:19
+    container_name: poke-team-builder-postgres
+    restart: unless-stopped
+    # Aumenta a memória compartilhada (/dev/shm) conforme recomendado na documentação oficial
+    shm_size: 256mb
+    # Habilita TLS/SSL usando o certificado padrão do pacote ssl-cert da imagem oficial Debian
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem
+      - -c
+      - ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-poke_team_builder}
+      TZ: UTC
+    ports:
+      # Expõe apenas em localhost para evitar acesso externo indevido em desenvolvimento
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # A partir do PostgreSQL 18+, o volume oficial deve apontar para /var/lib/postgresql
+      # (o PGDATA padrão da imagem fica em /var/lib/postgresql/19/docker)
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-poke_team_builder}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:

@@ -11,7 +11,7 @@ export async function GET() {
   const time = timeWithMs.slice(0, 8);
 
   try {
-    const database = getLocalDatabaseInfo();
+    const database = await getLocalDatabaseInfo();
 
     return NextResponse.json(
       {
@@ -40,7 +40,7 @@ export async function GET() {
         timezone: "UTC",
         timestamp,
         database: {
-          model: "SQLite",
+          model: "PostgreSQL",
           version: null,
         },
         error: message,

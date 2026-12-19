@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, inject, it } from "vitest";
+import { afterAll, describe, expect, inject, it } from "vitest";
 import {
   MAX_HTTP_PAGE_LIMIT,
+  closeLocalPokeApiDb,
   getLocalAllResourceItems,
   getLocalSyncMetadata,
   resolveLocalPokeApiPath,
@@ -10,19 +11,23 @@ import {
 
 const baseUrl = inject("baseUrl");
 
-describe("camada de leitura SQLite em modo somente leitura (lib/pokeapi-db)", () => {
-  it("expõe os metadados reais gravados na sincronização", () => {
-    const metadata = getLocalSyncMetadata();
-    expect(metadata.schema_version).toBe("1");
-    expect(metadata.compression).toBe("brotli");
+afterAll(async () => {
+  await closeLocalPokeApiDb();
+});
+
+describe("camada de leitura PostgreSQL (lib/pokeapi-db)", () => {
+  it("expõe os metadados reais migrados para o PostgreSQL", async () => {
+    const metadata = await getLocalSyncMetadata();
+    expect(metadata.schema_version).toBe("2");
+    expect(metadata.compression).toBe("jsonb-lz4");
     expect(metadata.language_filter).toBe("en");
     expect(Number(metadata.resource_count)).toBe(51);
     expect(Number(metadata.record_count)).toBeGreaterThan(14_000);
     expect(Number(metadata.subresource_count)).toBeGreaterThan(1_000);
   });
 
-  it("carrega o catálogo completo sem truncamento do limite HTTP", () => {
-    const allPokemon = getLocalAllResourceItems("pokemon");
+  it("carrega o catálogo completo sem truncamento do limite HTTP", async () => {
+    const allPokemon = await getLocalAllResourceItems("pokemon");
     expect(allPokemon.count).toBe(allPokemon.results.length);
     expect(allPokemon.results.length).toBeGreaterThan(1_300);
     expect(allPokemon.results[0]).toEqual({
@@ -31,12 +36,14 @@ describe("camada de leitura SQLite em modo somente leitura (lib/pokeapi-db)", ()
     });
   });
 
-  it("resolve endpoints relativos e URLs já reescritas diretamente em processo", () => {
-    const fromRelative = resolveLocalPokeApiPath("/pokemon/25");
-    const fromRewritten = resolveLocalPokeApiPath("/api/data/pokemon/25/");
-    const fromSlug = resolveLocalPokeApiPath("/pokemon/pikachu");
-    const encounters = resolveLocalPokeApiPath("/api/data/pokemon/25/encounters");
-    const fullQuery = resolveLocalPokeApiPath("/pokemon?limit=1500&offset=0");
+  it("resolve endpoints relativos e URLs já reescritas diretamente no PostgreSQL", async () => {
+    const [fromRelative, fromRewritten, fromSlug, encounters, fullQuery] = await Promise.all([
+      resolveLocalPokeApiPath("/pokemon/25"),
+      resolveLocalPokeApiPath("/api/data/pokemon/25/"),
+      resolveLocalPokeApiPath("/pokemon/pikachu"),
+      resolveLocalPokeApiPath("/api/data/pokemon/25/encounters"),
+      resolveLocalPokeApiPath("/pokemon?limit=1500&offset=0"),
+    ]);
 
     expect(fromRelative.id).toBe(25);
     expect(fromRelative.name).toBe("pikachu");
@@ -46,9 +53,11 @@ describe("camada de leitura SQLite em modo somente leitura (lib/pokeapi-db)", ()
     expect(fullQuery.results.length).toBeGreaterThan(1_300);
   });
 
-  it("resolve slug duplicado de item de forma determinística pelo menor ID", () => {
-    const bySlug = resolveLocalPokeApiPath("/item/roseli-berry");
-    const byHigherId = resolveLocalPokeApiPath("/item/2279");
+  it("resolve slug duplicado de item de forma determinística pelo menor ID", async () => {
+    const [bySlug, byHigherId] = await Promise.all([
+      resolveLocalPokeApiPath("/item/roseli-berry"),
+      resolveLocalPokeApiPath("/item/2279"),
+    ]);
 
     expect(bySlug.id).toBe(723);
     expect(bySlug.name).toBe("roseli-berry");
@@ -57,14 +66,14 @@ describe("camada de leitura SQLite em modo somente leitura (lib/pokeapi-db)", ()
   });
 });
 
-describe("API espelho local /api/data (sem mocks)", () => {
+describe("API espelho local /api/data no PostgreSQL (sem mocks)", () => {
   it("retorna o diretório raiz com os 51 recursos e Cache-Control adequado", async () => {
     const response = await fetch(`${baseUrl}/api/data`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
 
     const data = await response.json();
-    expect(Object.keys(data).length).toBe(51);
+    expect(Object.keys(data)).toHaveLength(51);
     expect(data.pokemon).toBe("/api/data/pokemon/");
     expect(data["evolution-chain"]).toBe("/api/data/evolution-chain/");
     expect(data.meta).toBe("/api/data/meta/");
@@ -258,7 +267,7 @@ describe("independência total em runtime e fluxos integrados da aplicação", (
     expect(offenders).toEqual([]);
   });
 
-  it("atende rotas da Pokédex, detalhes, moves, abilities e Team Builder 100% localmente", async () => {
+  it("atende rotas da Pokédex, detalhes, moves, abilities e Team Builder 100% via PostgreSQL", async () => {
     const [
       pokedexRes,
       detailRes,

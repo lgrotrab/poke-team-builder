@@ -5,4 +5,3 @@ build/
 coverage/
 package-lock.json
 .agents/
-data/

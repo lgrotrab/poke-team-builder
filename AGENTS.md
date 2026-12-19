@@ -9,7 +9,8 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 - **Framework:** Next.js (App Router) + React + JavaScript (ES Modules, `.js` / `.jsx`)
 - **Estilização:** Tailwind CSS
 - **Ícones:** `lucide-react`
-- **Fonte de dados:** PokéAPI v2 (`https://pokeapi.co/api/v2`)
+- **Banco de dados:** PostgreSQL 19 (`pg` + `JSONB` com compressão TOAST `lz4`, ambiente local via Docker Compose em `compose.yaml`)
+- **Fonte de dados:** PokéAPI v2 (`https://pokeapi.co/api/v2`), sincronizada para o PostgreSQL via `npm run sync:pokeapi`
 - **Qualidade e Testes:** ESLint (flat config), Prettier (`eslint-config-prettier` + `prettier-plugin-tailwindcss`), Vitest e Playwright
 
 ## Arquitetura de Pastas
@@ -17,8 +18,9 @@ Aplicação web de Pokédex (Gerações 1 a 9, linha principal, incluindo formas
 ```text
 app/          # Rotas Next.js App Router, layout raiz (cabeçalho/rodapé), estilos globais e rotas de API
 components/   # Componentes de UI compartilhados na raiz e agrupados em pokedex/ e team-builder/
-lib/          # Regras puras, acesso ao banco local SQLite (com cache) e hooks de cliente
-tests/        # Testes automatizados: unit/ (TDD rápido), *.test.js (E2E da API com SQLite real) e ui/ (Playwright)
+db/           # Schema PostgreSQL (schema.sql)
+lib/          # Regras puras, acesso ao banco PostgreSQL (com pool e cache) e hooks de cliente
+tests/        # Testes automatizados: unit/ (TDD rápido), *.test.js (E2E da API com PostgreSQL real) e ui/ (Playwright)
 ```
 
 ## Convenções de Idioma e Domínio
@@ -37,7 +39,7 @@ tests/        # Testes automatizados: unit/ (TDD rápido), *.test.js (E2E da API
   - **Cache em camadas:** Reaproveitar respostas no servidor (`use cache` + `React.cache()`) e na memória com tempo de validade, evitando pedidos repetidos à PokéAPI.
   - **Renderização eficiente:** Calcular valores derivados direto na renderização (evitar `useEffect` para isso), usar ternários em renderização condicional e salvar apenas dados essenciais e versionados no `localStorage`.
 - **Fluxo TDD (Test-Driven Development):** Novas regras de negócio e correções devem priorizar funções puras em `lib/` dirigidas por testes unitários em `tests/unit/`, usando `npm run test:watch` (ciclo rápido sem build/servidor) e `npm run test:unit` (executado também no `pre-commit` do Husky).
-- **Testes E2E obrigatórios para endpoints da API:** Todo endpoint criado em `app/api/**/route.js` deve ter seu teste E2E correspondente em `tests/api-e2e.test.js` executando contra o servidor da aplicação e o banco de dados real (`data/pokeapi.sqlite`), sem mocks.
+- **Testes E2E obrigatórios para endpoints da API:** Todo endpoint criado em `app/api/**/route.js` deve ter seu teste E2E correspondente em `tests/api-e2e.test.js` executando contra o servidor da aplicação e o banco de dados PostgreSQL 19 real (Docker Compose local / serviço `postgres:19` no CI), sem mocks.
 - **Jornadas críticas de UI (Playwright):** Os fluxos principais do navegador ficam em `tests/ui/` e são validados em Chromium desktop com `npm run test:ui` (e em job separado no CI).
 - **Qualidade obrigatória:** Todo código deve passar em `npm test` (build + unitários + E2E) e `npm run build` antes de concluir qualquer alteração. Lint, formatação e `npm run test:unit` ficam sob responsabilidade do Husky + `lint-staged` no `git commit` (não rodar `npm run lint` nem `npm run format:check` automaticamente, apenas se solicitado).
 

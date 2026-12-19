@@ -1,9 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, inject, it } from "vitest";
-import { MAX_HTTP_PAGE_LIMIT, getLocalDatabaseInfo } from "@/lib/pokeapi-db";
+import { afterAll, describe, expect, inject, it } from "vitest";
+import { MAX_HTTP_PAGE_LIMIT, closeLocalPokeApiDb, getLocalDatabaseInfo } from "@/lib/pokeapi-db";
 
 const baseUrl = inject("baseUrl");
+
+afterAll(async () => {
+  await closeLocalPokeApiDb();
+});
 
 // Lista oficial de rotas de API cobertas por esta suíte E2E (usada para detectar novos endpoints sem teste)
 const COVERED_API_ENDPOINTS = [
@@ -41,8 +45,8 @@ describe("cobertura obrigatória de testes E2E dos endpoints da API", () => {
 });
 
 describe("E2E GET /api/status", () => {
-  it("retorna status ok, data/hora atuais em UTC e modelo/versão reais do banco SQLite", async () => {
-    const expectedDb = getLocalDatabaseInfo();
+  it("retorna status ok, data/hora atuais em UTC e modelo/versão reais do PostgreSQL", async () => {
+    const expectedDb = await getLocalDatabaseInfo();
     const before = Date.now();
     const response = await fetch(`${baseUrl}/api/status`);
     const after = Date.now();
@@ -56,8 +60,8 @@ describe("E2E GET /api/status", () => {
     expect(data.time).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     expect(data.timezone).toBe("UTC");
     expect(data.database).toEqual(expectedDb);
-    expect(data.database.model).toBe("SQLite");
-    expect(data.database.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(data.database.model).toBe("PostgreSQL");
+    expect(data.database.version).toMatch(/^19\.\d+/);
 
     const parsedTimestamp = Date.parse(data.timestamp);
     expect(Number.isNaN(parsedTimestamp)).toBe(false);
@@ -76,7 +80,7 @@ describe("E2E GET /api/status", () => {
 });
 
 describe("E2E GET /api/data", () => {
-  it("retorna o diretório raiz dos recursos do banco SQLite com Cache-Control público", async () => {
+  it("retorna o diretório raiz dos recursos do PostgreSQL com Cache-Control público", async () => {
     const response = await fetch(`${baseUrl}/api/data`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
@@ -91,7 +95,7 @@ describe("E2E GET /api/data", () => {
 });
 
 describe("E2E GET /api/data/[...segments]", () => {
-  it("consulta listagem paginada, registro por ID/slug e sub-recurso diretamente do banco", async () => {
+  it("consulta listagem paginada, registro por ID/slug e sub-recurso diretamente do PostgreSQL", async () => {
     const [listRes, byIdRes, bySlugRes, encountersRes] = await Promise.all([
       fetch(`${baseUrl}/api/data/pokemon?limit=5&offset=10`),
       fetch(`${baseUrl}/api/data/pokemon/25`),
@@ -241,7 +245,7 @@ describe("E2E GET /api/pokemon/batch", () => {
 });
 
 describe("E2E GET /api/move/[slug]", () => {
-  it("retorna detalhes reais de um golpe existente no banco", async () => {
+  it("retorna detalhes reais de um golpe existente no PostgreSQL", async () => {
     const response = await fetch(`${baseUrl}/api/move/thunderbolt`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
@@ -268,7 +272,7 @@ describe("E2E GET /api/move/[slug]", () => {
 });
 
 describe("E2E GET /api/ability/[slug]", () => {
-  it("retorna detalhes reais de uma habilidade existente no banco", async () => {
+  it("retorna detalhes reais de uma habilidade existente no PostgreSQL", async () => {
     const response = await fetch(`${baseUrl}/api/ability/static`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
@@ -316,7 +320,7 @@ describe("E2E GET /api/team-builder/candidates", () => {
 });
 
 describe("E2E POST /api/team-builder", () => {
-  it("gera um time otimizado de 6 Pokémon com análise estratégica a partir do banco real", async () => {
+  it("gera um time otimizado de 6 Pokémon com análise estratégica a partir do PostgreSQL", async () => {
     const response = await fetch(`${baseUrl}/api/team-builder`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
