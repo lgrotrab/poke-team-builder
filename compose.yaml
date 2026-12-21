@@ -4,7 +4,8 @@ services:
   postgres:
     image: postgres:19
     container_name: poke-team-builder-postgres
-    restart: unless-stopped
+    # Evita que o container suba sozinho em reinicializações fora da execução local do projeto
+    restart: "no"
     # Aumenta a memória compartilhada (/dev/shm) conforme recomendado na documentação oficial
     shm_size: 256mb
     # Habilita TLS/SSL usando o certificado padrão do pacote ssl-cert da imagem oficial Debian
