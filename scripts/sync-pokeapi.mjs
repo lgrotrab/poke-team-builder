@@ -41,10 +41,25 @@ const GITHUB_SPRITE_URL_REGEX = /^https?:\/\/raw\.githubusercontent\.com\/PokeAP
 const GITHUB_CRIES_URL_REGEX = /^https?:\/\/raw\.githubusercontent\.com\/PokeAPI\/cries\//i;
 const NUMERIC_ID_REGEX = /^-?\d+$/;
 
+// Carrega arquivos .env na mesma ordem de prioridade do Next.js sem sobrescrever variáveis já definidas
 function loadEnvIfPresent() {
-  const envPath = path.join(PROJECT_ROOT, ".env");
-  if (typeof process.loadEnvFile === "function" && fs.existsSync(envPath)) {
-    process.loadEnvFile(envPath);
+  if (typeof process.loadEnvFile !== "function") {
+    return;
+  }
+
+  const nodeEnv = process.env.NODE_ENV || "development";
+  const envFiles = [
+    `.env.${nodeEnv}.local`,
+    ...(nodeEnv === "test" ? [] : [".env.local"]),
+    `.env.${nodeEnv}`,
+    ".env",
+  ];
+
+  for (const filename of envFiles) {
+    const envPath = path.join(PROJECT_ROOT, filename);
+    if (fs.existsSync(envPath)) {
+      process.loadEnvFile(envPath);
+    }
   }
 }
 
